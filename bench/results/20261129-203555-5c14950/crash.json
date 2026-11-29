@@ -1,0 +1,563 @@
+{
+  "experiment": "crash",
+  "variants": [
+    {
+      "rounds": 20
+    }
+  ],
+  "repeats": 20,
+  "started_at_utc": "20261129-203555",
+  "environment": {
+    "machine": "arm64",
+    "system": "Darwin 25.5.0",
+    "cpu_count": 8,
+    "python": "3.12.16",
+    "postgres": "18.7 (Debian 18.7-1.pgdg13+5)",
+    "k6": "k6 v2.4.0 (commit/devel, go1.27.4, darwin/arm64)",
+    "git_commit": "5c14950",
+    "git_dirty": false,
+    "note": "load generator, API and database all share this one machine"
+  },
+  "runs": [
+    {
+      "repeat": 1,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 2,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 3,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 4,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 5,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 6,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 7,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 8,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 9,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 10,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 11,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 12,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 13,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 14,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 15,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 16,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 17,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 18,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 19,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 20,
+      "scenario": "api_before_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 1,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 2,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 3,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 4,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 5,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 6,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 7,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 8,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 9,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 10,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 11,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 12,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 13,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 14,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 15,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 16,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 17,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 18,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 19,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 20,
+      "scenario": "api_after_commit",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 1,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 2,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 3,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 4,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 5,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 6,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 7,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 8,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 9,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 10,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 11,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 12,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 13,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 14,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 15,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 16,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 17,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 18,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 19,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    },
+    {
+      "repeat": 20,
+      "scenario": "worker_after_charge",
+      "process_killed": true,
+      "final_order_status": "paid",
+      "orders": 1,
+      "charges": 1,
+      "violations": []
+    }
+  ]
+}
