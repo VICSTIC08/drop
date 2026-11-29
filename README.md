@@ -14,6 +14,9 @@ from a naive version that oversells to per-unit rows with `SKIP LOCKED`, and
 measures each one for correctness, throughput and tail latency. Every number
 below is generated from the raw benchmark files in `bench/results/`.
 
+**Live demo:** https://3-143-227-253.sslip.io (one small AWS machine, so be
+gentle). Design notes are in [DESIGN.md](DESIGN.md).
+
 ## Results
 
 <!-- results:start -->
@@ -295,6 +298,22 @@ interactive docs at http://localhost:8000/docs:
 uv run uvicorn drop.main:app --reload
 ```
 
+### Put it on a server
+
+The demo runs on one AWS EC2 machine (t3.small, Ubuntu). In AWS CloudShell:
+
+```
+git clone https://github.com/VICSTIC08/drop.git
+sh drop/scripts/aws-launch.sh you@example.com
+```
+
+That creates a firewall with only the web ports open to the public, starts the
+machine, and sets a budget alert for the email given. On its first boot the
+machine installs Docker, clones this repo and runs `scripts/server.sh`, which
+starts the same containers as above plus [Caddy](https://caddyserver.com) in
+front for HTTPS. The database, Redis and the API are not reachable from outside;
+Caddy is the only way in. `scripts/aws-teardown.sh` deletes the machine.
+
 Reproduce the benchmarks, tables and figure:
 
 ```
@@ -315,6 +334,8 @@ uv run python bench/figure.py
   generator competes with the system it is measuring. The numbers compare the
   strategies with each other. They say nothing about production scale.
 - The API is a single Python process.
+- The demo is one machine with the database on its own disk and no backups. If
+  the machine goes, so does the data.
 - Buyers are opaque IDs sent in a header. There are no accounts, and the
   payment provider is a mock that fails on purpose.
 - Every reservation borrows a PostgreSQL connection, including the ones the
@@ -327,12 +348,14 @@ uv run python bench/figure.py
 
 ## What is next
 
-A deployment on AWS and a public "try to make it oversell" event.
+A public "try to make it oversell" event on the live demo, and re-running the
+benchmarks against the server from a separate load machine.
 
 ## Stack
 
 Python 3.12, FastAPI, PostgreSQL 18, Redis 8, psycopg 3 (raw SQL, no ORM),
-React, TypeScript, Vite, Docker Compose, pytest, k6, GitHub Actions.
+React, TypeScript, Vite, Docker Compose, Caddy, AWS EC2, pytest, k6,
+GitHub Actions.
 
 ## Licence
 
