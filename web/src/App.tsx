@@ -10,9 +10,12 @@ export function App() {
     <div className="shell">
       <header className="masthead">
         <a href="/" className="wordmark">
+          <span className="wordmark-mark" aria-hidden="true" />
           drop
         </a>
-        <span className="tagline">limited stock, sold exactly once</span>
+        <a className="quiet-link" href="https://github.com/VICSTIC08/drop">
+          How it works
+        </a>
       </header>
       <main>{dropId ? <DropPage dropId={dropId} /> : <Home />}</main>
       <footer className="colophon">
