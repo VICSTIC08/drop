@@ -5,6 +5,8 @@ to force two requests to interleave in an exact order, which turns a race that
 happens "sometimes" into one that happens every time.
 """
 
+import os
+import signal
 from collections.abc import Awaitable, Callable
 
 Hook = Callable[[], Awaitable[None]]
@@ -20,7 +22,17 @@ def clear() -> None:
     _hooks.clear()
 
 
+def _kill_points() -> set[str]:
+    """Failpoints named in DROP_FAILPOINTS (comma-separated) kill the whole process."""
+    return {name for name in os.environ.get("DROP_FAILPOINTS", "").split(",") if name}
+
+
 async def hit(name: str) -> None:
+    if name in _kill_points():
+        # SIGKILL cannot be caught: no cleanup code runs, no transaction is
+        # committed or rolled back by us. It is what a power cut or an
+        # out-of-memory kill looks like to the program.
+        os.kill(os.getpid(), signal.SIGKILL)
     hook = _hooks.get(name)
     if hook is not None:
         await hook()

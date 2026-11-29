@@ -261,7 +261,8 @@ async def main() -> None:
     payments = MockPaymentProvider(pool, config.payment_failure_rates())
     log.info("worker started")
     try:
-        await work_forever(pool, build_strategies(redis), payments, 0.2)
+        interval = config.worker_interval_seconds() or 0.2
+        await work_forever(pool, build_strategies(redis), payments, interval)
     finally:
         await redis.aclose()
         await pool.close()

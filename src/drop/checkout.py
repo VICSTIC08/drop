@@ -4,6 +4,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
+from drop import failpoints
+
 
 class CheckoutError(Exception):
     def __init__(self, status_code: int, reason: str):
@@ -27,6 +29,18 @@ async def checkout(
     takes the payment afterwards.
     """
     request_hash = hashlib.sha256(f"checkout:{hold_id}".encode()).hexdigest()
+    order = await _checkout_in_transaction(conn, hold_id, user_id, idempotency_key, request_hash)
+    await failpoints.hit("checkout.after_commit")
+    return order
+
+
+async def _checkout_in_transaction(
+    conn: AsyncConnection,
+    hold_id: UUID,
+    user_id: UUID,
+    idempotency_key: str | None,
+    request_hash: str,
+) -> dict:
     async with conn.transaction():
         if idempotency_key is not None:
             earlier = await _claim_key(conn, user_id, idempotency_key, request_hash)
@@ -65,6 +79,7 @@ async def checkout(
                 "UPDATE idempotency_keys SET response_body = %s WHERE user_id = %s AND key = %s",
                 (Jsonb(_as_json(order)), user_id, idempotency_key),
             )
+        await failpoints.hit("checkout.before_commit")
         return order
 
 

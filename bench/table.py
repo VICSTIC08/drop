@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "bench" / "results"
 README = ROOT / "README.md"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = ["burst", "throughput", "sweep", "pool", "pipeline"]
+ORDER = ["burst", "throughput", "sweep", "pool", "pipeline", "crash"]
 
 
 def newest(experiment: str) -> dict | None:
@@ -130,8 +130,46 @@ def render_pipeline(data: dict) -> str:
     )
 
 
+CRASH_LABELS = {
+    "api_before_commit": "API, inside the checkout transaction",
+    "api_after_commit": "API, after saving the order, before answering",
+    "worker_after_charge": "Worker, after the charge, before marking the order paid",
+}
+
+
+def render_crash(data: dict) -> str:
+    by_scenario = defaultdict(list)
+    for run in data["runs"]:
+        by_scenario[run["scenario"]].append(run)
+    lines = [
+        "**Process kills**: a real process is killed with SIGKILL, the buyer retries with "
+        "the same idempotency key, and a new worker finishes the job.",
+        "",
+        "| Process killed, and when | Kills | Orders created | Ended paid | Charges "
+        "| Double charges | Rounds breaking a rule |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for scenario, runs in by_scenario.items():
+        kills = sum(run["process_killed"] for run in runs)
+        orders = sum(run["orders"] for run in runs)
+        paid = sum(run["final_order_status"] == "paid" for run in runs)
+        charges = sum(run["charges"] for run in runs)
+        bad = sum(1 for run in runs if run["violations"])
+        lines.append(
+            f"| {CRASH_LABELS.get(scenario, scenario)} | {kills} | {orders} | {paid} "
+            f"| {charges} | {charges - paid} | {bad} of {len(runs)} |"
+        )
+    env = data["environment"]
+    dirty = ", uncommitted changes present" if env["git_dirty"] else ""
+    return "\n".join(
+        [*lines, "", f"Commit `{env['git_commit']}`{dirty}. Raw data: `{data['path']}`."]
+    )
+
+
 def render(data: dict) -> str:
     name = data["experiment"]
+    if name == "crash":
+        return render_crash(data)
     if name == "pipeline":
         return render_pipeline(data)
     if name == "burst":
