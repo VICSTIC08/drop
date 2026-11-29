@@ -13,6 +13,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from drop import failpoints
 from drop.main import create_app
 from drop.migrate import migrate
+from drop.worker import drain
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://drop:drop@localhost:5432/drop_test"
@@ -46,7 +47,10 @@ def database_url() -> str:
 def db(database_url):
     """A direct connection for assertions, with every table emptied before the test."""
     with psycopg.connect(database_url, autocommit=True) as conn:
-        conn.execute("TRUNCATE orders, inventory_units, holds, inventory_counters, drops CASCADE")
+        conn.execute(
+            "TRUNCATE payment_charges, jobs, idempotency_keys, orders, inventory_units, holds, "
+            "inventory_counters, drops CASCADE"
+        )
         yield conn
 
 
@@ -66,7 +70,7 @@ def no_leftover_failpoints():
 
 @pytest.fixture
 async def client(database_url, db, cache):
-    app = create_app(database_url, TEST_REDIS_URL, sweep_interval=0)
+    app = create_app(database_url, TEST_REDIS_URL, sweep_interval=0, worker_interval=0)
     async with app.router.lifespan_context(app):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as c:
@@ -77,6 +81,35 @@ async def client(database_url, db, cache):
 def app_state(client):
     """The running app's pool and strategies, for tests that call internals directly."""
     return client._transport.app.state
+
+
+@pytest.fixture
+def work(app_state):
+    """Run the worker by hand until no job is ready: tests decide exactly when it runs."""
+
+    async def _work(**options) -> int:
+        options.setdefault("backoff_base", 0)
+        return await drain(app_state.pool, app_state.strategies, app_state.payments, **options)
+
+    return _work
+
+
+@pytest.fixture
+def buy(client):
+    """Reserve one unit and check it out. Returns (buyer headers, order)."""
+
+    async def _buy(drop_id: str, key: str | None = None) -> tuple[dict, dict]:
+        buyer = user_headers()
+        hold = await client.post(f"/drops/{drop_id}/reservations", headers=buyer)
+        assert hold.status_code == 201, hold.text
+        headers = {**buyer, "Idempotency-Key": key} if key else buyer
+        order = await client.post(
+            f"/reservations/{hold.json()['hold_id']}/checkout", headers=headers
+        )
+        assert order.status_code == 202, order.text
+        return buyer, order.json()
+
+    return _buy
 
 
 @pytest.fixture

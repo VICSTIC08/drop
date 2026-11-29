@@ -53,3 +53,38 @@ async def test_expired_and_released_holds_do_not_count_as_sold(client, make_drop
 def test_unknown_drop_raises(db):
     with pytest.raises(LookupError):
         verify_drop(db, uuid4())
+
+
+async def test_detects_a_paid_order_with_no_charge(make_drop, buy, db):
+    drop = await make_drop(strategy="row_lock")
+    _, order = await buy(drop["id"])
+    db.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order["id"],))
+    db.execute("UPDATE jobs SET status = 'succeeded'")
+
+    report = verify_drop(db, drop["id"])
+
+    assert [v[:2] for v in report.violations] == ["I5"]
+
+
+async def test_detects_money_taken_for_an_order_that_was_not_paid(make_drop, buy, db):
+    drop = await make_drop(strategy="row_lock")
+    _, order = await buy(drop["id"])
+    db.execute(
+        "INSERT INTO payment_charges (idempotency_key, order_id, amount_cents) VALUES (%s, %s, 1)",
+        (order["id"], order["id"]),
+    )
+    db.execute("UPDATE jobs SET status = 'dead'")
+
+    report = verify_drop(db, drop["id"])
+
+    assert "I5" in [v[:2] for v in report.violations]
+
+
+async def test_detects_a_pending_order_nobody_will_ever_pay(make_drop, buy, db):
+    drop = await make_drop(strategy="row_lock")
+    await buy(drop["id"])
+    db.execute("DELETE FROM jobs")
+
+    report = verify_drop(db, drop["id"])
+
+    assert [v[:2] for v in report.violations] == ["I6"]

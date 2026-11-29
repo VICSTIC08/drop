@@ -1,6 +1,8 @@
+import hashlib
 from uuid import UUID
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
 
 
 class CheckoutError(Exception):
@@ -10,15 +12,27 @@ class CheckoutError(Exception):
         self.reason = reason
 
 
-async def checkout(conn: AsyncConnection, hold_id: UUID, user_id: UUID) -> dict:
-    """Turn an active hold into an order, all-or-nothing.
+async def checkout(
+    conn: AsyncConnection, hold_id: UUID, user_id: UUID, idempotency_key: str | None = None
+) -> dict:
+    """Turn an active hold into a pending order and queue its payment, all-or-nothing.
 
-    The UPDATE is "guarded": it only matches while the hold is still active, belongs
-    to this buyer and has not expired. If two checkouts for the same hold race, the
-    second one waits for the first, then finds the status already changed and
-    matches zero rows. Payment is instant for now; Part 2 moves it to a job queue.
+    Three things are saved in ONE transaction: the hold is confirmed, the order is
+    created, and a "charge this order" job is queued. Either all three exist
+    afterwards or none do. Queuing the job in the same database as the order is
+    the transactional outbox pattern: there is no moment where an order exists
+    with nothing scheduled to pay for it.
+
+    The response is 202 "accepted": the order is real but not paid yet. A worker
+    takes the payment afterwards.
     """
+    request_hash = hashlib.sha256(f"checkout:{hold_id}".encode()).hexdigest()
     async with conn.transaction():
+        if idempotency_key is not None:
+            earlier = await _claim_key(conn, user_id, idempotency_key, request_hash)
+            if earlier is not None:
+                return earlier
+
         cur = await conn.execute(
             """
             UPDATE holds
@@ -34,14 +48,67 @@ async def checkout(conn: AsyncConnection, hold_id: UUID, user_id: UUID) -> dict:
         cur = await conn.execute(
             """
             INSERT INTO orders (hold_id, drop_id, user_id, status, amount_cents)
-            SELECT %(hold_id)s, d.id, %(user_id)s, 'paid', d.price_cents
+            SELECT %(hold_id)s, d.id, %(user_id)s, 'pending', d.price_cents
             FROM drops d
             WHERE d.id = %(drop_id)s
             RETURNING id, hold_id, drop_id, user_id, status, amount_cents, created_at
             """,
             {"hold_id": hold_id, "user_id": user_id, "drop_id": confirmed["drop_id"]},
         )
-        return await cur.fetchone()
+        order = await cur.fetchone()
+        await conn.execute(
+            "INSERT INTO jobs (kind, payload) VALUES ('charge_payment', %s)",
+            (Jsonb({"order_id": str(order["id"])}),),
+        )
+        if idempotency_key is not None:
+            await conn.execute(
+                "UPDATE idempotency_keys SET response_body = %s WHERE user_id = %s AND key = %s",
+                (Jsonb(_as_json(order)), user_id, idempotency_key),
+            )
+        return order
+
+
+async def _claim_key(
+    conn: AsyncConnection, user_id: UUID, key: str, request_hash: str
+) -> dict | None:
+    """Record that this key is being used. Return the stored answer if it was used before.
+
+    If two requests with the same key arrive together, the second INSERT waits for
+    the first request's transaction. If the first commits, the second finds its
+    stored answer and returns that. If the first fails and rolls back, its key
+    disappears with it and the second request simply does the work itself.
+    """
+    cur = await conn.execute(
+        """
+        INSERT INTO idempotency_keys (user_id, key, request_hash)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (user_id, key) DO NOTHING
+        RETURNING key
+        """,
+        (user_id, key, request_hash),
+    )
+    if await cur.fetchone() is not None:
+        return None
+    cur = await conn.execute(
+        "SELECT request_hash, response_body FROM idempotency_keys WHERE user_id = %s AND key = %s",
+        (user_id, key),
+    )
+    stored = await cur.fetchone()
+    if stored["request_hash"] != request_hash:
+        raise CheckoutError(422, "idempotency_key_reused_for_a_different_request")
+    return stored["response_body"]
+
+
+def _as_json(order: dict) -> dict:
+    return {
+        "id": str(order["id"]),
+        "hold_id": str(order["hold_id"]),
+        "drop_id": str(order["drop_id"]),
+        "user_id": str(order["user_id"]),
+        "status": order["status"],
+        "amount_cents": order["amount_cents"],
+        "created_at": order["created_at"].isoformat(),
+    }
 
 
 async def _why_not(conn: AsyncConnection, hold_id: UUID, user_id: UUID) -> CheckoutError:

@@ -118,7 +118,7 @@ small PostgreSQL version of the idea, not a reproduction of their system.
 ## How correctness is judged
 
 After every test and every benchmark run, a checker (`src/drop/verify.py`) looks
-only at the final rows in the database and tests four rules. It does not know
+only at the final rows in the database and tests six rules. It does not know
 which strategy ran.
 
 1. **No oversell.** Live holds never exceed the units for sale.
@@ -126,7 +126,10 @@ which strategy ran.
    unique index enforces this in the database itself.
 3. **Conservation.** Live holds plus remaining stock equals the units for sale.
    This catches units that silently go missing.
-4. **Orders match.** Every checked-out hold has exactly one order.
+4. **Orders match.** Every checked-out hold has exactly one open order.
+5. **Money matches.** Every paid order has exactly one charge at the payment
+   provider, and no charge exists for an order that is not paid.
+6. **Nothing is lost.** Every unpaid order still has a job that will pay it.
 
 Two races are forced to happen every time in the test suite instead of being
 left to luck:
@@ -144,6 +147,27 @@ time, a background sweeper marks the hold expired and returns the unit to
 stock. Several sweepers can run at once without returning a unit twice, and a
 hold can be checked out or expired but never both, because both paths read the
 database clock.
+
+## Checkout survives failure
+
+Paying is slow and unreliable, so checkout does not wait for it. In one database
+transaction it confirms the hold, creates a pending order and queues a payment
+job, then answers `202 Accepted`. A worker takes the payment afterwards.
+
+- **Idempotency keys.** A buyer who retries a checkout with the same
+  `Idempotency-Key` gets the original answer back. Twenty simultaneous retries
+  create one order and one job.
+- **Retries with backoff.** A failed payment call is retried with exponentially
+  growing, jittered waits.
+- **Dead-letter queue.** A job that can never succeed is parked where it can be
+  read (`GET /admin/dead-jobs`), the order is failed, and its unit goes back on
+  sale.
+- **The provider is idempotent too.** The mock payment provider can take the
+  money and then report an error. The retry carries the same key, so it charges
+  once.
+- **A dead worker loses nothing.** A test kills the worker after the charge and
+  before the order is marked paid. When the job's lock runs out, another worker
+  finishes it without a second charge.
 
 ## Run it yourself
 
@@ -170,6 +194,7 @@ uv run python bench/run.py burst
 uv run python bench/run.py throughput
 uv run python bench/run.py sweep
 uv run python bench/run.py pool
+uv run python bench/pipeline.py
 uv run python bench/table.py --readme
 uv run python bench/figure.py
 ```
@@ -180,16 +205,17 @@ uv run python bench/figure.py
   generator competes with the system it is measuring. The numbers compare the
   strategies with each other. They say nothing about production scale.
 - The API is a single Python process.
-- Buyers are opaque IDs sent in a header. There are no accounts and no real
-  payments; checkout marks the order paid immediately.
+- Buyers are opaque IDs sent in a header. There are no accounts, and the
+  payment provider is a mock that fails on purpose.
+- Worker crashes are simulated inside the test process. Killing real processes
+  comes next.
 - Every request borrows a PostgreSQL connection, including the ones Redis turns
   away, which understates what the Redis strategy could do.
 
 ## What is next
 
-Idempotency keys, an asynchronous payment pipeline with retries and a
-dead-letter queue, tests that kill the process in the middle of checkout, a
-deployment on AWS, and a fair waiting room.
+Tests that kill real processes in the middle of checkout, a deployment on AWS,
+and a fair waiting room with a live stock page.
 
 ## Stack
 

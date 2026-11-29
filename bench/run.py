@@ -97,6 +97,7 @@ def environment() -> dict:
 def start_server(pool: int) -> subprocess.Popen:
     # The background sweeper is off so it cannot disturb the timings.
     env = {**os.environ, "DB_POOL_MAX_SIZE": str(pool), "SWEEP_INTERVAL_SECONDS": "0"}
+    env["WORKER_INTERVAL_SECONDS"] = "0"
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "drop.main:app", "--port", str(PORT)]
         + ["--log-level", "warning"],

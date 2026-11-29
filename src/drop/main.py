@@ -10,11 +10,13 @@ from redis.asyncio import Redis
 from drop import config
 from drop.checkout import CheckoutError, checkout
 from drop.db import make_pool
+from drop.payments import MockPaymentProvider
 from drop.schemas import DropCreate, DropOut, HoldOut, OrderOut
 from drop.strategies import STRATEGY_NAMES, build_strategies
 from drop.strategies.base import DropNotFound, Outcome
 from drop.strategies.redis_counter import stock_key
 from drop.sweeper import sweep_forever
+from drop.worker import work_forever
 
 DROP_COLUMNS = """
     d.id, d.name, d.total_units, d.strategy, d.hold_seconds, d.price_cents, d.created_at,
@@ -39,10 +41,12 @@ def create_app(
     database_url: str | None = None,
     redis_url: str | None = None,
     sweep_interval: float | None = None,
+    worker_interval: float | None = None,
 ) -> FastAPI:
     url = database_url or config.database_url()
     cache_url = redis_url or config.redis_url()
     interval = config.sweep_interval_seconds() if sweep_interval is None else sweep_interval
+    work_every = config.worker_interval_seconds() if worker_interval is None else worker_interval
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -55,14 +59,20 @@ def create_app(
         # A drop's strategy never changes, so remember it instead of asking Postgres
         # on every single reservation.
         app.state.strategy_of_drop = {}
-        sweeper = None
+        app.state.payments = MockPaymentProvider(pool, config.payment_failure_rates())
+        background = []
         if interval > 0:
-            sweeper = asyncio.create_task(sweep_forever(pool, app.state.strategies, interval))
+            background.append(sweep_forever(pool, app.state.strategies, interval))
+        if work_every > 0:
+            background.append(
+                work_forever(pool, app.state.strategies, app.state.payments, work_every)
+            )
+        tasks = [asyncio.create_task(coroutine) for coroutine in background]
         yield
-        if sweeper is not None:
-            sweeper.cancel()
+        for task in tasks:
+            task.cancel()
             with suppress(asyncio.CancelledError):
-                await sweeper
+                await task
         await redis.aclose()
         await pool.close()
 
@@ -141,14 +151,17 @@ def create_app(
             expires_at=result.expires_at,
         )
 
-    @app.post("/reservations/{hold_id}/checkout", status_code=201, response_model=OrderOut)
+    @app.post("/reservations/{hold_id}/checkout", status_code=202, response_model=OrderOut)
     async def checkout_hold(
         hold_id: UUID,
         conn: Conn,
         user_id: Annotated[UUID, Header(alias="X-User-Id")],
+        idempotency_key: Annotated[
+            str | None, Header(alias="Idempotency-Key", min_length=1, max_length=200)
+        ] = None,
     ):
         try:
-            return await checkout(conn, hold_id, user_id)
+            return await checkout(conn, hold_id, user_id, idempotency_key)
         except CheckoutError as error:
             raise HTTPException(error.status_code, error.reason) from None
 
@@ -165,6 +178,19 @@ def create_app(
         if order is None:
             raise HTTPException(404, "order not found")
         return order
+
+    @app.get("/admin/dead-jobs")
+    async def dead_jobs(conn: Conn):
+        """The dead-letter queue: jobs that will not be retried, kept for a human to read."""
+        cur = await conn.execute(
+            """
+            SELECT id, kind, payload, attempts, last_error, updated_at
+            FROM jobs WHERE status = 'dead'
+            ORDER BY updated_at DESC
+            LIMIT 100
+            """
+        )
+        return await cur.fetchall()
 
     return app
 

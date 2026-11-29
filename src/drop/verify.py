@@ -27,6 +27,7 @@ class VerifyReport:
     duplicate_buyers: int
     confirmed_holds: int
     orders: int
+    paid_orders: int = 0
     violations: list[str] = field(default_factory=list)
 
     @property
@@ -54,6 +55,29 @@ def verify_drop(conn: psycopg.Connection, drop_id: UUID | str) -> VerifyReport:
             (SELECT count(*) FROM holds h
               WHERE h.drop_id = d.id AND h.status = 'confirmed') AS confirmed_holds,
             (SELECT count(*) FROM orders o WHERE o.drop_id = d.id) AS orders,
+            (SELECT count(*) FROM orders o
+              WHERE o.drop_id = d.id AND o.status IN ('pending', 'paid')) AS open_orders,
+            (SELECT count(*) FROM orders o
+              WHERE o.drop_id = d.id AND o.status = 'paid') AS paid_orders,
+            (SELECT count(*) FROM orders o
+              WHERE o.drop_id = d.id AND o.status = 'paid'
+                AND NOT EXISTS (SELECT 1 FROM payment_charges c WHERE c.order_id = o.id)
+            ) AS paid_without_charge,
+            (SELECT count(*) FROM payment_charges c
+              JOIN orders o ON o.id = c.order_id
+              WHERE o.drop_id = d.id AND o.status <> 'paid'
+                AND NOT EXISTS (
+                    SELECT 1 FROM jobs j
+                    WHERE j.payload ->> 'order_id' = o.id::text
+                      AND j.status IN ('queued', 'running'))
+            ) AS charged_without_paid,
+            (SELECT count(*) FROM orders o
+              WHERE o.drop_id = d.id AND o.status = 'pending'
+                AND NOT EXISTS (
+                    SELECT 1 FROM jobs j
+                    WHERE j.payload ->> 'order_id' = o.id::text
+                      AND j.status IN ('queued', 'running'))
+            ) AS pending_without_job,
             (SELECT count(*) FROM (
                 SELECT user_id FROM holds h
                 WHERE h.drop_id = d.id AND h.status = ANY(%(live)s)
@@ -67,7 +91,20 @@ def verify_drop(conn: psycopg.Connection, drop_id: UUID | str) -> VerifyReport:
     ).fetchone()
     if row is None:
         raise LookupError(f"drop not found: {drop_id}")
-    strategy, total_units, available, live_holds, confirmed_holds, orders, duplicate_buyers = row
+    (
+        strategy,
+        total_units,
+        available,
+        live_holds,
+        confirmed_holds,
+        orders,
+        open_orders,
+        paid_orders,
+        paid_without_charge,
+        charged_without_paid,
+        pending_without_job,
+        duplicate_buyers,
+    ) = row
     if strategy == "redis_counter":
         available = _redis_stock(drop_id)
 
@@ -79,6 +116,7 @@ def verify_drop(conn: psycopg.Connection, drop_id: UUID | str) -> VerifyReport:
         duplicate_buyers=duplicate_buyers,
         confirmed_holds=confirmed_holds,
         orders=orders,
+        paid_orders=paid_orders,
     )
     if live_holds > total_units:
         report.violations.append(
@@ -92,9 +130,21 @@ def verify_drop(conn: psycopg.Connection, drop_id: UUID | str) -> VerifyReport:
             f"I3 conservation: {live_holds} live holds + {available} available "
             f"!= {total_units} units"
         )
-    if confirmed_holds != orders:
+    if confirmed_holds != open_orders:
         report.violations.append(
-            f"I4 orders: {confirmed_holds} confirmed holds but {orders} orders"
+            f"I4 orders: {confirmed_holds} confirmed holds but {open_orders} pending or paid orders"
+        )
+    if paid_without_charge:
+        report.violations.append(
+            f"I5 money: {paid_without_charge} paid orders have no charge at the provider"
+        )
+    if charged_without_paid:
+        report.violations.append(
+            f"I5 money: {charged_without_paid} orders were charged but are not paid"
+        )
+    if pending_without_job:
+        report.violations.append(
+            f"I6 nothing lost: {pending_without_job} pending orders have no job to pay them"
         )
     return report
 
