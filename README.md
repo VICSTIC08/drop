@@ -73,6 +73,16 @@ below is generated from the raw benchmark files in `bench/results/`.
 | 30% | 1500 | 1500 | 0 | 0 | 1500 | 0 | 254 | 0 of 3 |
 
 Totals over 3 runs per row. Commit `0e78f8b`. Raw data: `bench/results/20261129-202155-0e78f8b/pipeline.json`.
+
+**Process kills**: a real process is killed with SIGKILL, the buyer retries with the same idempotency key, and a new worker finishes the job.
+
+| Process killed, and when | Kills | Orders created | Ended paid | Charges | Double charges | Rounds breaking a rule |
+|---|---|---|---|---|---|---|
+| API, inside the checkout transaction | 20 | 20 | 20 | 20 | 0 | 0 of 20 |
+| API, after saving the order, before answering | 20 | 20 | 20 | 20 | 0 | 0 of 20 |
+| Worker, after the charge, before marking the order paid | 20 | 20 | 20 | 20 | 0 | 0 of 20 |
+
+Commit `5c14950`. Raw data: `bench/results/20261129-203555-5c14950/crash.json`.
 <!-- results:end -->
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)
@@ -112,6 +122,12 @@ Totals over 3 runs per row. Commit `0e78f8b`. Raw data: `bench/results/20261129-
   double charges, 0 orders left unresolved, 0 runs breaking a rule. At 30%, the
   provider's idempotency key absorbed 254 repeat charge attempts that would
   otherwise have charged a buyer twice.
+- **Killing real processes mid-checkout lost nothing.** A real API or worker
+  process was killed with `SIGKILL` 60 times: 20 times inside the checkout
+  transaction, 20 times after the order was saved but before the buyer got an
+  answer, and 20 times after the charge but before the order was marked paid.
+  Every one of the 60 orders ended paid with exactly one charge: 0 lost orders,
+  0 duplicate orders, 0 double charges, 0 rounds breaking a rule.
 
 ## The five strategies
 
