@@ -8,10 +8,17 @@ ids=$(aws ec2 describe-instances \
     --query 'Reservations[].Instances[].InstanceId' --output text)
 if [ -z "$ids" ]; then
     echo "no drop server found"
-    exit 0
+else
+    # shellcheck disable=SC2086
+    aws ec2 terminate-instances --instance-ids $ids >/dev/null
+    # shellcheck disable=SC2086
+    aws ec2 wait instance-terminated --instance-ids $ids
+    echo "terminated: $ids"
 fi
-# shellcheck disable=SC2086
-aws ec2 terminate-instances --instance-ids $ids >/dev/null
-# shellcheck disable=SC2086
-aws ec2 wait instance-terminated --instance-ids $ids
-echo "terminated: $ids"
+
+# A fixed address costs money while it is not attached to anything: give it back.
+for allocation in $(aws ec2 describe-addresses --filters Name=tag:Name,Values=drop \
+    --query 'Addresses[].AllocationId' --output text); do
+    aws ec2 release-address --allocation-id "$allocation"
+    echo "released fixed address $allocation"
+done

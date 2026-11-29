@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "bench" / "results"
 README = ROOT / "README.md"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = ["burst", "throughput", "sweep", "pool", "pipeline", "crash", "waitroom"]
+ORDER = ["burst", "throughput", "sweep", "pool", "pipeline", "crash", "waitroom", "live"]
 
 
 def newest(experiment: str) -> dict | None:
@@ -217,10 +217,38 @@ def render_waitroom(data: dict) -> str:
     )
 
 
+def render_live(data: dict) -> str:
+    variant, env, runs = data["variants"][0], data["environment"], data["runs"]
+    broken = sum(1 for run in runs if run["problems"])
+    lines = [
+        f"**On the deployed server, over the internet**: {variant['units']} units, "
+        f"{variant['buyers']} buyers, {variant['at_a_time']} at a time, per-unit rows.",
+        "",
+        "| Run | Units sold | Buyers told sold out | Left afterwards | Seconds | p50 ms | p99 ms |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for run in runs:
+        lines.append(
+            f"| {run['repeat']} | {run['sold']} | {run['told_sold_out']} | "
+            f"{run['left_afterwards']} | {run['seconds']} | {run['p50_ms']} | {run['p99_ms']} |"
+        )
+    lines += [
+        "",
+        f"{broken} of {len(runs)} runs had a problem. Judged from outside through the public "
+        "API (units sold, duplicate holds, stock left); the database rules cannot be read "
+        "from outside. Timings include the internet between the client and the server "
+        f"(`{env['target']}`, client {env['client']}), so they are not comparable with the "
+        f"laptop tables. Commit `{env['git_commit']}`. Raw data: `{data['path']}`.",
+    ]
+    return "\n".join(lines)
+
+
 def render(data: dict) -> str:
     name = data["experiment"]
     if name == "waitroom":
         return render_waitroom(data)
+    if name == "live":
+        return render_live(data)
     if name == "crash":
         return render_crash(data)
     if name == "pipeline":
