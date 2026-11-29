@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "bench" / "results"
 README = ROOT / "README.md"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = ["burst", "throughput", "sweep", "pool", "pipeline", "crash"]
+ORDER = ["burst", "throughput", "sweep", "pool", "pipeline", "crash", "waitroom"]
 
 
 def newest(experiment: str) -> dict | None:
@@ -166,8 +166,61 @@ def render_crash(data: dict) -> str:
     )
 
 
+WAITROOM_LABELS = {
+    "none": "No waiting room",
+    "fifo": "Waiting room, first come first served",
+    "lottery": "Waiting room, lottery",
+}
+
+
+def spread(values: list) -> str:
+    low, high = min(values), max(values)
+    return f"{low}" if low == high else f"{low}–{high}"
+
+
+def render_waitroom(data: dict) -> str:
+    variant = data["variants"][0]
+    units = variant["units"]
+    by_mode = defaultdict(list)
+    for run in data["runs"]:
+        by_mode[run["mode"]].append(run)
+    lines = [
+        f"**Waiting room**: {units} units, {variant['buyers']} buyers. With a waiting room, "
+        f"every buyer lines up before the sale opens and {variant['admit_per_second']} are "
+        "let in per second.",
+        "",
+        f"| Setup | Units sold | Units that went to the first {units} in line "
+        "| Reservation requests in flight at once (peak) | Seconds to sell out "
+        "| Runs breaking a rule |",
+        "|---|---|---|---|---|---|",
+    ]
+    for mode, runs in by_mode.items():
+        early = [run["units_to_first_arrivals"] for run in runs]
+        bad = sum(1 for run in runs if run["violations"])
+        lines.append(
+            f"| {WAITROOM_LABELS.get(mode, mode)} | {spread([run['sold'] for run in runs])} "
+            f"| {'no line' if early[0] is None else spread(early)} "
+            f"| {spread([run['peak_reservations_in_flight'] for run in runs])} "
+            f"| {spread([run['seconds_to_sell_out'] for run in runs])} "
+            f"| {bad} of {len(runs)} |"
+        )
+    env = data["environment"]
+    dirty = ", uncommitted changes present" if env["git_dirty"] else ""
+    return "\n".join(
+        [
+            *lines,
+            "",
+            f"Lowest to highest over {data['repeats']} runs per row. The app ran inside the "
+            "test process, so this shows order and crowding, not speed. "
+            f"Commit `{env['git_commit']}`{dirty}. Raw data: `{data['path']}`.",
+        ]
+    )
+
+
 def render(data: dict) -> str:
     name = data["experiment"]
+    if name == "waitroom":
+        return render_waitroom(data)
     if name == "crash":
         return render_crash(data)
     if name == "pipeline":

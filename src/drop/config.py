@@ -21,6 +21,10 @@ def pool_max_size() -> int:
     return int(os.environ.get("DB_POOL_MAX_SIZE", "10"))
 
 
+def redis_pool_max_size() -> int:
+    return int(os.environ.get("REDIS_POOL_MAX_SIZE", "100"))
+
+
 def worker_interval_seconds() -> float:
     """How long the background worker sleeps when the queue is empty. 0 turns it off."""
     return float(os.environ.get("WORKER_INTERVAL_SECONDS", "0.2"))
@@ -43,3 +47,16 @@ def payment_failure_rates() -> dict[str, float]:
         "timeout_after_charge": float(os.environ.get("PAYMENT_TIMEOUT_RATE", "0")),
         "decline": float(os.environ.get("PAYMENT_DECLINE_RATE", "0")),
     }
+
+
+def admin_token() -> str | None:
+    """If set, creating drops and reading the dead-letter queue need this token.
+
+    Leave it unset on your own machine. Set it on any server the public can reach.
+    """
+    return os.environ.get("ADMIN_TOKEN") or None
+
+
+def web_dir() -> str:
+    """Folder with the built web page (web/dist). Served at / when it exists."""
+    return os.environ.get("WEB_DIR", "web/dist")

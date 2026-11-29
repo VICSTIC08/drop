@@ -206,6 +206,43 @@ job, then answers `202 Accepted`. A worker takes the payment afterwards.
   between the Redis and PostgreSQL writes. After each kill the database is
   checked against the six rules.
 
+## Waiting room
+
+A drop can be given a waiting room and an opening time. Buyers line up in Redis
+before the sale opens, and once it opens a set number per second are let
+through to the reservation endpoint. Everyone else is answered from Redis
+alone, so a crowd standing in line costs the database nothing.
+
+- One Lua script lets the next buyers in and answers the caller. It works like a
+  token bucket: time passing earns admissions at the drop's rate, capped at one
+  second's worth so a quiet spell cannot turn into a flood. It runs inside
+  Redis, so it stays correct with several copies of the API.
+- The order is first come first served, or a lottery in which every buyer who
+  lined up before the opening gets a random place.
+- A buyer whose turn has not come is refused with `403` before a database
+  connection is borrowed. A turn expires if it is not used.
+
+`bench/waitroom.py` sells the same drop with no waiting room, with first come
+first served, and with a lottery, and records who won, how many reservation
+requests were in flight at once, and the six rules.
+
+## Live stock and the web page
+
+`GET /drops/{id}/events` is a Server-Sent Events stream: the browser keeps one
+connection open and the server writes the stock number down it when it changes.
+
+- Whatever changes the stock (a reservation, an expired hold, a failed payment
+  in the separate worker process) publishes a small message on a Redis channel.
+- Each API process holds one Redis subscription for all drops. For each drop
+  being watched it reads the stock once per change and hands the same answer to
+  every viewer, at most ten times a second.
+- Redis pub/sub does not redeliver a missed message, so the stock is also
+  re-read every few seconds. A viewer can be briefly out of date, never stuck.
+
+The page in `web/` (React and TypeScript, built with Vite) shows the live
+number, the buyer's place in line, the hold countdown and the payment result.
+The API serves the built page itself, so page and API share one address.
+
 ## Run it yourself
 
 Requires Docker, [uv](https://docs.astral.sh/uv/), Python 3.12 and, for the
@@ -218,7 +255,19 @@ uv run python -m drop.migrate
 uv run pytest -q
 ```
 
-Start the API and open the interactive docs at http://localhost:8000/docs:
+Or run the whole system in containers (database, Redis, migrations, API and a
+separate payment worker), then check it end to end from the outside:
+
+```
+docker compose --profile app up -d --build
+uv run python scripts/smoke.py http://localhost:8000
+```
+
+Then open http://localhost:8000 for the web page. On a server the public can
+reach, set `ADMIN_TOKEN` so that only you can create drops.
+
+To develop without the containers, start the API yourself and open the
+interactive docs at http://localhost:8000/docs:
 
 ```
 uv run uvicorn drop.main:app --reload
@@ -233,6 +282,7 @@ uv run python bench/run.py sweep
 uv run python bench/run.py pool
 uv run python bench/pipeline.py
 uv run python bench/crash.py
+uv run python bench/waitroom.py
 uv run python bench/table.py --readme
 uv run python bench/figure.py
 ```
@@ -245,17 +295,22 @@ uv run python bench/figure.py
 - The API is a single Python process.
 - Buyers are opaque IDs sent in a header. There are no accounts, and the
   payment provider is a mock that fails on purpose.
-- Every request borrows a PostgreSQL connection, including the ones Redis turns
-  away, which understates what the Redis strategy could do.
+- Every reservation borrows a PostgreSQL connection, including the ones the
+  Redis strategy turns away, which understates what that strategy could do.
+- The waiting-room experiment runs the app inside the test process. It shows
+  order and crowding, not speed.
+- The waiting room lets buyers in at a fixed rate. It does not slow down when
+  the stock is gone, and a lottery is only fair among buyers who lined up before
+  the opening.
 
 ## What is next
 
-A deployment on AWS and a fair waiting room with a live stock page.
+A deployment on AWS and a public "try to make it oversell" event.
 
 ## Stack
 
 Python 3.12, FastAPI, PostgreSQL 18, Redis 8, psycopg 3 (raw SQL, no ORM),
-Docker Compose, pytest, k6, GitHub Actions.
+React, TypeScript, Vite, Docker Compose, pytest, k6, GitHub Actions.
 
 ## Licence
 
