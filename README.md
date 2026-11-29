@@ -138,6 +138,18 @@ Lowest to highest over 3 runs per row. The app ran inside the test process, so t
   answer, and 20 times after the charge but before the order was marked paid.
   Every one of the 60 orders ended paid with exactly one charge: 0 lost orders,
   0 duplicate orders, 0 double charges, 0 rounds breaking a rule.
+- **A waiting room cut the crowd at the database from 1,000 requests to at most
+  21, and decided who wins.** With no waiting room, all 1,000 reservation
+  requests were in flight at once. With one letting in 100 buyers a second, the
+  peak was 5 to 8 (first come first served) and 9 to 21 (lottery). First come
+  first served gave 99 of the 100 units to the first 100 buyers in line in 3 of
+  3 runs; the 100th went to buyer 101 or 102, because buyers check their place
+  at intervals and one early buyer checked after a later one. The lottery gave
+  those first 100 buyers 11 to 15 units, close to the 10 that chance predicts.
+  The price is time: the stock sold out in 1.05 to 1.12 s with a waiting room
+  against 0.34 to 0.47 s without. All 9 runs sold exactly 100 and broke no
+  rule. The app ran inside the test process, so these show order and crowding,
+  not speed.
 
 ## The five strategies
 
