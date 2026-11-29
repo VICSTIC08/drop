@@ -12,23 +12,27 @@ if ! command -v docker >/dev/null 2>&1; then
     sudo apt-get install -y -qq docker.io docker-compose-v2 docker-buildx
 fi
 
+# Ask the machine for its own public address (the EC2 metadata service).
+meta=http://169.254.169.254/latest
+session=$(curl -fsS -X PUT "$meta/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+ip=$(curl -fsS -H "X-aws-ec2-metadata-token: $session" "$meta/meta-data/public-ipv4")
+# sslip.io is a free DNS service: 1-2-3-4.sslip.io resolves to 1.2.3.4. That
+# gives the server a hostname, which a certificate needs, without buying a domain.
+host=$(echo "$ip" | tr . -).sslip.io
+
 if [ ! -f .env ]; then
-    # Ask the machine for its own public address (the EC2 metadata service).
-    meta=http://169.254.169.254/latest
-    session=$(curl -fsS -X PUT "$meta/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
-    ip=$(curl -fsS -H "X-aws-ec2-metadata-token: $session" "$meta/meta-data/public-ipv4")
-    # sslip.io is a free DNS service: 1-2-3-4.sslip.io resolves to 1.2.3.4. That
-    # gives the server a hostname, which a certificate needs, without buying a domain.
-    host=$(echo "$ip" | tr . -).sslip.io
     umask 077
-    {
-        # Use the token handed in by scripts/aws-launch.sh, or make one.
-        echo "ADMIN_TOKEN=${ADMIN_TOKEN:-$(openssl rand -hex 24)}"
-        echo "SITE_ADDRESS=$host"
-    } > .env
-    echo "wrote .env for $host"
+    # Use the token handed in by scripts/aws-launch.sh, or make one.
+    echo "ADMIN_TOKEN=${ADMIN_TOKEN:-$(openssl rand -hex 24)}" > .env
 fi
-host=$(grep '^SITE_ADDRESS=' .env | cut -d= -f2)
+# The hostname follows the machine's address, which changes if a fixed address
+# is attached later (scripts/aws-fixed-ip.sh). The admin token is kept.
+token_line=$(grep '^ADMIN_TOKEN=' .env)
+umask 077
+{
+    echo "$token_line"
+    echo "SITE_ADDRESS=$host"
+} > .env
 
 sudo docker compose --profile app --profile https up -d --build
 
