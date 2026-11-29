@@ -63,6 +63,16 @@ below is generated from the raw benchmark files in `bench/results/`.
 | `unit_rows` | 3763 / 82.1 | 4113 / 109.3 | 4050 / 155.6 | 3669 / 229.2 |
 
 3 runs per row, median shown. Commit `895ebbe`, Darwin 25.5.0 arm64, 8 CPUs, PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5). Raw data: `bench/results/20261121-010047-895ebbe/pool.json`.
+
+**Payment failures**: 500 orders per run, 4 workers. Half of the injected failures take the money and then report an error.
+
+| Payment calls failing | Orders | Paid | Failed, unit returned | Left unresolved | Charges | Double charges | Repeat charges absorbed | Runs breaking a rule |
+|---|---|---|---|---|---|---|---|---|
+| 0% | 1500 | 1500 | 0 | 0 | 1500 | 0 | 0 | 0 of 3 |
+| 10% | 1500 | 1500 | 0 | 0 | 1500 | 0 | 69 | 0 of 3 |
+| 30% | 1500 | 1500 | 0 | 0 | 1500 | 0 | 254 | 0 of 3 |
+
+Totals over 3 runs per row. Commit `0e78f8b`. Raw data: `bench/results/20261129-202155-0e78f8b/pipeline.json`.
 <!-- results:end -->
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)
@@ -96,6 +106,12 @@ below is generated from the raw benchmark files in `bench/results/`.
   with this is that more connections mean more work competing for the same 8
   CPUs, which the load generator also shares. This test does not prove that
   cause; it has 3 runs per cell and the runs are noisy.
+- **Every order was paid exactly once, even with 30% of payment calls failing.**
+  Across 4,500 orders (500 per run, 3 runs at each of 0%, 10% and 30% injected
+  failures, 4 workers), all 4,500 ended paid with exactly one charge each: 0
+  double charges, 0 orders left unresolved, 0 runs breaking a rule. At 30%, the
+  provider's idempotency key absorbed 254 repeat charge attempts that would
+  otherwise have charged a buyer twice.
 
 ## The five strategies
 
