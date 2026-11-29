@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "bench" / "results"
 README = ROOT / "README.md"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = ["burst", "throughput", "sweep", "pool"]
+ORDER = ["burst", "throughput", "sweep", "pool", "pipeline"]
 
 
 def newest(experiment: str) -> dict | None:
@@ -95,8 +95,45 @@ def render_grid(data: dict, title: str, axis: str, axis_label: str) -> str:
     return "\n".join([*lines, "", setup_line(data)])
 
 
+def render_pipeline(data: dict) -> str:
+    variant = data["variants"][0]
+    by_rate = defaultdict(list)
+    for run in data["runs"]:
+        by_rate[run["failure_rate"]].append(run)
+    lines = [
+        f"**Payment failures**: {variant['orders']} orders per run, {variant['workers']} "
+        "workers. Half of the injected failures take the money and then report an error.",
+        "",
+        "| Payment calls failing | Orders | Paid | Failed, unit returned | Left unresolved "
+        "| Charges | Double charges | Repeat charges absorbed | Runs breaking a rule |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for rate, runs in by_rate.items():
+        keys = ("orders", "paid", "failed", "still_pending", "charges", "repeat_charges_absorbed")
+        total = {key: sum(run[key] for run in runs) for key in keys}
+        bad = sum(1 for run in runs if run["violations"])
+        lines.append(
+            f"| {rate:.0%} | {total['orders']} | {total['paid']} | {total['failed']} "
+            f"| {total['still_pending']} | {total['charges']} "
+            f"| {total['charges'] - total['paid']} | {total['repeat_charges_absorbed']} "
+            f"| {bad} of {len(runs)} |"
+        )
+    env = data["environment"]
+    dirty = ", uncommitted changes present" if env["git_dirty"] else ""
+    return "\n".join(
+        [
+            *lines,
+            "",
+            f"Totals over {data['repeats']} runs per row. Commit `{env['git_commit']}`{dirty}. "
+            f"Raw data: `{data['path']}`.",
+        ]
+    )
+
+
 def render(data: dict) -> str:
     name = data["experiment"]
+    if name == "pipeline":
+        return render_pipeline(data)
     if name == "burst":
         return render_single(data, "Burst (the flash-sale moment)")
     if name == "throughput":

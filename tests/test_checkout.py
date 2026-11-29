@@ -11,16 +11,18 @@ async def _reserve(client, drop_id: str, buyer: dict) -> str:
     return response.json()["hold_id"]
 
 
-async def test_checkout_turns_a_hold_into_a_paid_order(client, make_drop, db):
+async def test_checkout_turns_a_hold_into_a_pending_order_with_a_queued_job(client, make_drop, db):
     drop = await make_drop(total_units=2, strategy="row_lock", price_cents=4500)
     buyer = user_headers()
     hold_id = await _reserve(client, drop["id"], buyer)
 
     response = await client.post(f"/reservations/{hold_id}/checkout", headers=buyer)
 
-    assert response.status_code == 201
+    assert response.status_code == 202
     order = response.json()
-    assert order["status"] == "paid"
+    assert order["status"] == "pending"
+    jobs = db.execute("SELECT kind, status, payload ->> 'order_id' FROM jobs").fetchall()
+    assert jobs == [("charge_payment", "queued", order["id"])]
     assert order["amount_cents"] == 4500
     assert order["hold_id"] == hold_id
     status = db.execute("SELECT status FROM holds WHERE id = %s", (hold_id,)).fetchone()[0]
@@ -50,7 +52,7 @@ async def test_ten_simultaneous_checkouts_create_one_order(client, make_drop, db
         *(client.post(f"/reservations/{hold_id}/checkout", headers=buyer) for _ in range(10))
     )
 
-    assert sorted(r.status_code for r in responses) == [201] + [409] * 9
+    assert sorted(r.status_code for r in responses) == [202] + [409] * 9
     orders = db.execute("SELECT count(*) FROM orders WHERE hold_id = %s", (hold_id,)).fetchone()
     assert orders[0] == 1
     assert verify_drop(db, drop["id"]).ok

@@ -19,3 +19,27 @@ def sweep_interval_seconds() -> float:
 
 def pool_max_size() -> int:
     return int(os.environ.get("DB_POOL_MAX_SIZE", "10"))
+
+
+def worker_interval_seconds() -> float:
+    """How long the background worker sleeps when the queue is empty. 0 turns it off."""
+    return float(os.environ.get("WORKER_INTERVAL_SECONDS", "0.2"))
+
+
+def job_backoff_base_seconds() -> float:
+    """The wait before the first retry of a failed job. Later retries wait longer."""
+    return float(os.environ.get("JOB_BACKOFF_BASE_SECONDS", "0.5"))
+
+
+def job_lock_seconds() -> float:
+    """How long a worker may hold a job before another worker may take it over."""
+    return float(os.environ.get("JOB_LOCK_SECONDS", "30"))
+
+
+def payment_failure_rates() -> dict[str, float]:
+    """Fractions of payment calls the mock provider should fail, by failure type."""
+    return {
+        "unavailable": float(os.environ.get("PAYMENT_UNAVAILABLE_RATE", "0")),
+        "timeout_after_charge": float(os.environ.get("PAYMENT_TIMEOUT_RATE", "0")),
+        "decline": float(os.environ.get("PAYMENT_DECLINE_RATE", "0")),
+    }
