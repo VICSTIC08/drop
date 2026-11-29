@@ -1,35 +1,28 @@
-/* The look in one idea: stock is a board of squares, one per unit. Blue squares
-   are still for sale, empty ones are taken, the amber one is yours. Everything
-   else stays quiet so the board is what you watch. */
+/* Plain on purpose. The one visual idea is the board: one square per unit,
+   blue while it is for sale, empty once taken, orange if it is yours. */
 
 :root {
-  --fog: #eef1f6;
-  --surface: #ffffff;
-  --ink: #111a2e;
-  --muted: #586179;
-  --line: #d3d9e6;
-  --cobalt: #2440e6;
-  --cobalt-ink: #ffffff;
-  --amber: #f5a300;
-  --good: #0b7a55;
-  --bad: #c2301f;
-  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --body: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #ffffff;
+  --ink: #1a1a1a;
+  --muted: #666666;
+  --line: #dddddd;
+  --blue: #2b50d8;
+  --orange: #f0a000;
+  --good: #1a7f4b;
+  --bad: #b3261e;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fog: #0b1120;
-    --surface: #141c31;
-    --ink: #e9edf7;
-    --muted: #9aa5c0;
-    --line: #2a3554;
-    --cobalt: #7189ff;
-    --cobalt-ink: #0b1120;
-    --amber: #ffbe3d;
-    --good: #5fd3a6;
-    --bad: #ff8f80;
+    --bg: #161616;
+    --ink: #eeeeee;
+    --muted: #a0a0a0;
+    --line: #3a3a3a;
+    --blue: #7d98ff;
+    --orange: #ffb938;
+    --good: #6fd19c;
+    --bad: #ff8a80;
   }
 }
 
@@ -39,204 +32,67 @@
 
 body {
   margin: 0;
-  background: var(--fog);
+  background: var(--bg);
   color: var(--ink);
-  font: 1rem/1.55 var(--body);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a {
+  color: inherit;
 }
 
 .shell {
-  max-width: 62rem;
+  max-width: 44rem;
   margin: 0 auto;
-  padding: 1.25rem 1.25rem 3rem;
+  padding: 1.25rem 1.25rem 4rem;
 }
-
-/* ---------- header and footer ---------- */
 
 .masthead {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 3rem;
+  align-items: baseline;
+  padding-bottom: 0.75rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font: 800 1.375rem/1 var(--display);
-  letter-spacing: -0.03em;
-  color: var(--ink);
+  font-weight: 700;
+  font-size: 1.125rem;
   text-decoration: none;
 }
 
-.wordmark-mark {
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 3px;
-  background: var(--cobalt);
-}
-
-.quiet-link {
-  color: var(--muted);
-  font-size: 0.9375rem;
-  text-underline-offset: 0.2em;
-}
-
-.quiet-link:hover {
-  color: var(--ink);
-}
-
-.colophon {
-  max-width: 34rem;
-  margin-top: 4rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.875rem;
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
 }
 
 .muted {
+  margin: 0;
   color: var(--muted);
   font-size: 0.9375rem;
-}
-
-/* ---------- type ---------- */
-
-h1 {
-  margin: 0;
-  font: 800 clamp(2.25rem, 6vw, 4rem) / 1 var(--display);
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-
-h2 {
-  margin: 0 0 0.75rem;
-  font: 700 1.25rem/1.2 var(--display);
-  letter-spacing: -0.01em;
-}
-
-.intro {
-  max-width: 40rem;
-  margin-bottom: 3.5rem;
-}
-
-.intro p {
-  margin: 1.25rem 0 0;
-  max-width: 34rem;
-  font-size: 1.125rem;
-  color: var(--muted);
-}
-
-/* ---------- the board ---------- */
-
-.board-grid {
-  display: grid;
-  gap: clamp(2px, 0.6vw, 5px);
-}
-
-.square {
-  display: block;
-  aspect-ratio: 1;
-  border-radius: 3px;
-  background: var(--cobalt);
-  transition:
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.square.gone {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line);
-}
-
-.square.mine {
-  background: var(--amber);
-}
-
-.board-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 1rem 0 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.board-key .square {
-  width: 0.75rem;
-  margin-left: 0.6rem;
-}
-
-.board-key .square:first-child {
-  margin-left: 0;
-}
-
-.board-scale {
-  margin-left: auto;
-}
-
-.board.compact .board-grid {
-  gap: 2px;
-}
-
-.board.compact .square {
-  border-radius: 1.5px;
-}
-
-.board.compact .square.gone {
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 /* ---------- one drop ---------- */
 
 .drop {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
-}
-
-.drop-head h1 {
-  font-size: clamp(2rem, 5vw, 3.25rem);
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2.5rem;
-  margin: 1.25rem 0 0;
-}
-
-.facts dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.facts dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.stock,
-.action {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 1.5rem;
+  gap: 1.5rem;
 }
 
 .stock-count {
   display: flex;
   align-items: baseline;
-  gap: 0.75rem;
-  margin: 0 0 1.25rem;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
 }
 
 .stock-number {
-  font: 800 clamp(3.5rem, 9vw, 5.5rem) / 0.9 var(--display);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
 }
 
 .stock-label {
@@ -245,9 +101,9 @@ h2 {
 
 .pulse {
   display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: 0.6rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: 0.5rem;
   border-radius: 50%;
   background: var(--line);
 }
@@ -256,11 +112,35 @@ h2 {
   background: var(--good);
 }
 
+.board {
+  max-width: 22rem;
+}
+
+.board-grid {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 0.5rem;
+}
+
+.square {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--blue);
+}
+
+.square.gone {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.square.mine {
+  background: var(--orange);
+}
+
 .action {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.6rem;
   justify-items: start;
-  align-content: start;
 }
 
 .action p {
@@ -268,56 +148,44 @@ h2 {
 }
 
 .big {
-  font: 700 1.5rem/1.2 var(--display);
-  letter-spacing: -0.015em;
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .countdown {
-  font: 700 1.125rem/1 var(--display);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 44rem) {
   .drop {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-columns: 22rem 1fr;
+    column-gap: 2.5rem;
     align-items: start;
   }
 
   .drop-head {
     grid-column: 1 / -1;
   }
-
-  .action {
-    position: sticky;
-    top: 1.25rem;
-    min-height: 12rem;
-  }
 }
 
-/* ---------- buttons and notices ---------- */
+/* ---------- buttons and messages ---------- */
 
 button {
-  font: 600 1rem/1.2 var(--body);
-  padding: 0.8rem 1.4rem;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
   border-radius: 6px;
-  border: 1.5px solid var(--ink);
+  border: 1px solid var(--ink);
   background: transparent;
   color: var(--ink);
   cursor: pointer;
 }
 
 button.primary {
-  background: var(--cobalt);
-  border-color: var(--cobalt);
-  color: var(--cobalt-ink);
-}
-
-button.primary:hover:not(:disabled) {
-  filter: brightness(1.1);
-}
-
-button:active:not(:disabled) {
-  transform: translateY(1px);
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--bg);
 }
 
 button:disabled {
@@ -330,25 +198,20 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
 
 .notice {
   margin: 0;
-  padding: 0.7rem 0.9rem;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
 
 .notice.good {
-  background: color-mix(in srgb, var(--good) 14%, transparent);
   color: var(--good);
   font-weight: 600;
 }
 
 .notice.bad {
-  background: color-mix(in srgb, var(--bad) 12%, transparent);
   color: var(--bad);
 }
 
@@ -356,92 +219,57 @@ summary:focus-visible {
 
 .drop-list {
   list-style: none;
-  margin: 0;
+  margin: 1rem 0 0;
   padding: 0;
   border-top: 1px solid var(--line);
 }
 
 .drop-list a {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-  padding: 1rem 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--line);
-  color: var(--ink);
   text-decoration: none;
 }
 
 .drop-list a:hover .drop-name {
-  color: var(--cobalt);
+  text-decoration: underline;
 }
 
 .drop-name {
-  font: 700 1.125rem/1.3 var(--display);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .drop-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
   color: var(--muted);
   font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.tag {
-  padding: 0.05rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.8125rem;
-}
-
-@media (min-width: 52rem) {
-  .drop-list a {
-    grid-template-columns: minmax(0, 1fr) 16rem 15rem;
-    align-items: center;
-    gap: 1.5rem;
-  }
-
-  .drop-meta {
-    justify-content: flex-end;
-  }
+  white-space: nowrap;
 }
 
 /* ---------- create form ---------- */
 
 .create {
-  max-width: 26rem;
-  margin-top: 3rem;
+  max-width: 22rem;
+  margin-top: 2.5rem;
 }
 
 .create summary {
-  display: inline-block;
-  padding: 0.25rem 0;
   color: var(--muted);
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.create summary::-webkit-details-marker {
-  display: none;
-}
-
-.create[open] summary {
-  margin-bottom: 1rem;
-  color: var(--ink);
 }
 
 .form {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.8rem;
   justify-items: start;
+  margin-top: 1rem;
 }
 
 .form label {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.25rem;
   width: 100%;
   font-size: 0.875rem;
   color: var(--muted);
@@ -458,16 +286,10 @@ summary:focus-visible {
 .form input:not([type="checkbox"]),
 .form select {
   width: 100%;
-  padding: 0.6rem 0.7rem;
+  padding: 0.5rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--bg);
   color: var(--ink);
   font: inherit;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .square {
-    transition: none;
-  }
 }
