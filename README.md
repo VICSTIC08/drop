@@ -181,9 +181,14 @@ job, then answers `202 Accepted`. A worker takes the payment afterwards.
 - **The provider is idempotent too.** The mock payment provider can take the
   money and then report an error. The retry carries the same key, so it charges
   once.
-- **A dead worker loses nothing.** A test kills the worker after the charge and
-  before the order is marked paid. When the job's lock runs out, another worker
+- **A dead worker loses nothing.** If the worker dies after the charge and
+  before the order is marked paid, the job's lock runs out and another worker
   finishes it without a second charge.
+- **Real processes are killed to prove it.** The test suite starts the API and
+  the worker as separate programs and kills them with `SIGKILL` at four points:
+  inside the checkout transaction, just after it commits, after the charge, and
+  between the Redis and PostgreSQL writes. After each kill the database is
+  checked against the six rules.
 
 ## Run it yourself
 
@@ -211,6 +216,7 @@ uv run python bench/run.py throughput
 uv run python bench/run.py sweep
 uv run python bench/run.py pool
 uv run python bench/pipeline.py
+uv run python bench/crash.py
 uv run python bench/table.py --readme
 uv run python bench/figure.py
 ```
@@ -223,15 +229,12 @@ uv run python bench/figure.py
 - The API is a single Python process.
 - Buyers are opaque IDs sent in a header. There are no accounts, and the
   payment provider is a mock that fails on purpose.
-- Worker crashes are simulated inside the test process. Killing real processes
-  comes next.
 - Every request borrows a PostgreSQL connection, including the ones Redis turns
   away, which understates what the Redis strategy could do.
 
 ## What is next
 
-Tests that kill real processes in the middle of checkout, a deployment on AWS,
-and a fair waiting room with a live stock page.
+A deployment on AWS and a fair waiting room with a live stock page.
 
 ## Stack
 
