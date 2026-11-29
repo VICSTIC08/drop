@@ -1,0 +1,6 @@
+# Caddy sits in front of the API on a public server. Given a hostname, it asks a
+# certificate authority for an HTTPS certificate, renews it, and redirects plain
+# HTTP to HTTPS. SITE_ADDRESS comes from the .env file that scripts/server.sh writes.
+{$SITE_ADDRESS} {
+	reverse_proxy api:8000
+}

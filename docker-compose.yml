@@ -7,11 +7,14 @@
 #   docker compose --profile app up -d --build
 #       Also builds and starts the API and the worker in containers, after running
 #       the migrations. This is the whole system, the same way it runs on a server.
+#
+# On a public server, add --profile https (see scripts/server.sh). That starts
+# Caddy, the only container the internet can reach.
 
 x-app-environment: &app-environment
   DATABASE_URL: postgresql://drop:drop@postgres:5432/drop
   REDIS_URL: redis://redis:6379/0
-  # Set ADMIN_TOKEN in the shell (or a .env file) on any server the public can reach.
+  # Set ADMIN_TOKEN in a .env file on any server the public can reach.
   ADMIN_TOKEN: ${ADMIN_TOKEN:-}
 
 services:
@@ -59,8 +62,9 @@ services:
       <<: *app-environment
       # Payments are handled by the separate worker container below.
       WORKER_INTERVAL_SECONDS: "0"
+    # Published on this machine only. On a server, visitors come in through Caddy.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -91,5 +95,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The front door on a public server: answers on ports 80 and 443, gets and
+  # renews the HTTPS certificate by itself, and passes requests on to the API.
+  caddy:
+    profiles: ["https"]
+    image: caddy:2
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
