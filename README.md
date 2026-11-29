@@ -2,22 +2,82 @@
 
 [![CI](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml/badge.svg)](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml)
 
-A flash-sale backend that cannot oversell. 100 units go on sale, 1,000 buyers
-click at the same moment, and exactly 100 units are sold, to 100 different
-people, once each.
+A flash-sale backend that does not oversell. 100 units go on sale, 1,000 buyers
+click at the same moment, and exactly 100 are sold, to 100 different people,
+once each. It stays that way when a process is killed in the middle of a
+purchase.
 
-The same problem appears whenever many people compete for a limited thing:
-concert tickets, seat selection, limited product releases, appointment slots.
+Live demo: https://52-14-9-145.sslip.io (one small AWS machine, be gentle)
 
-This repository implements five ways to reserve stock behind one interface,
-from a naive version that oversells to per-unit rows with `SKIP LOCKED`, and
-measures each one for correctness, throughput and tail latency. Every number
-below is generated from the raw benchmark files in `bench/results/`.
+I built the reservation step five different ways and measured them against each
+other. The reasoning is in [DESIGN.md](DESIGN.md) and what I expected against
+what happened is in [EXPERIMENTS.md](EXPERIMENTS.md).
 
-**Live demo:** https://3-143-227-253.sslip.io (one small AWS machine, so be
-gentle). Design notes are in [DESIGN.md](DESIGN.md).
+## What I found
+
+- The naive version oversold in 5 of 5 runs: 986 to 996 units sold out of 100.
+  The four safe versions sold exactly 100 every time.
+- One row per unit with `SKIP LOCKED` did about twice the requests per second
+  of a single row lock (3,142 against 1,529) with a p99 about a quarter as long
+  (29.0 ms against 117.1 ms).
+- That all-PostgreSQL version reached 89% of the Redis version's throughput,
+  without writing to two systems.
+- 4,500 orders with up to 30% of payment calls failing: every order paid
+  exactly once, 0 double charges.
+- 60 real `SIGKILL`s in the middle of checkout: 0 lost orders, 0 double charges.
+- A waiting room cut the reservation requests in flight at once from 1,000 to
+  at most 21.
+- On the deployed server, over the internet: 1,000 buyers, exactly 100 sold, 5
+  of 5 runs.
+
+One thing I got wrong: I thought the Redis version's slow tail came from
+waiting for database connections. A bigger pool made it worse. I do not know
+the real cause yet.
+
+## How it works
+
+A purchase has two steps. Reserving puts a hold on one unit for a couple of
+minutes. Checking out turns the hold into an order and queues the payment. If
+the buyer never checks out, the hold expires and the unit goes back on sale.
+
+The five ways of reserving:
+
+| Strategy | How it claims a unit | Result |
+|---|---|---|
+| `naive` | Read the stock, decide in Python, write it back | Oversells. Kept as the baseline |
+| `row_lock` | Same, but lock the row first (`SELECT ... FOR UPDATE`) | Correct, slowest: everyone queues on one row |
+| `atomic_update` | One statement: `UPDATE ... WHERE available > 0` | Correct and simple |
+| `redis_counter` | A Lua script in Redis decides, then the hold is saved in PostgreSQL | Fastest, but two systems can disagree after a crash, so it needs a repair step |
+| `unit_rows` | One row per unit, each buyer locks a different free one (`FOR UPDATE SKIP LOCKED`) | Correct, close to Redis, PostgreSQL only |
+
+`unit_rows` is modelled on the pattern Shopify Engineering described in May
+2026 for moving reservations from Redis into SQL. This is a small PostgreSQL
+version of the idea, not a copy of their system.
+
+Checkout does not wait for the payment. In one transaction it confirms the
+hold, creates a pending order and adds a job to a queue table. A worker charges
+the card afterwards and retries with backoff if the payment provider fails.
+Retrying a checkout with the same `Idempotency-Key` returns the first answer,
+so a retry never creates a second order or a second charge.
+
+A drop can have a waiting room: buyers line up in Redis and a fixed number per
+second are let through, first come first served or by lottery. The stock number
+is pushed to the page over Server-Sent Events. The page itself is React and
+TypeScript.
+
+After every test, benchmark and kill, `src/drop/verify.py` checks six rules on
+the final database state:
+
+1. No oversell.
+2. One unit per buyer.
+3. Units held plus units left equals units for sale.
+4. Every checked-out hold has exactly one order.
+5. Every paid order has exactly one charge.
+6. Every unpaid order still has a job that will pay it.
 
 ## Results
+
+Every table below is generated from the files in `bench/results/`.
 
 <!-- results:start -->
 **Burst (the flash-sale moment)**: 100 units, 1000 buyers, 200 at a time, pool of 10 connections.
@@ -112,178 +172,12 @@ Lowest to highest over 3 runs per row. The app ran inside the test process, so t
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)
 
-### What the numbers show
+## Run it
 
-- **The naive strategy oversold in every run.** With 100 units and 1,000 buyers
-  it sold 986 to 996 units, in 5 of 5 runs. The four safe strategies sold
-  exactly 100 in 5 of 5 runs each.
-- **A naive strategy can also be wrong without overselling.** In the throughput
-  test, where there is a unit for every buyer, it sold the right number but
-  broke the conservation rule in 5 of 5 runs: its stock counter no longer
-  matched what had been sold.
-- **One row per unit beat the single row lock.** `unit_rows` handled about twice
-  the requests per second of `row_lock` (3,142 against 1,529) with a p99 about a
-  quarter as long (29.0 ms against 117.1 ms). `row_lock` had the worst p99 at
-  every concurrency level, from 74.4 ms at 10 buyers at a time to 211.3 ms at 200.
-- **Keeping everything in PostgreSQL cost little against Redis.** `unit_rows`
-  reached 89% of the throughput of `redis_counter` (3,142 against 3,538
-  requests/s), and at 200 buyers at a time their p99 was the same within noise
-  (97.7 ms and 97.5 ms). `unit_rows` gets there without writing to two systems.
-- **The simplest correct strategy had the best tail in the burst.**
-  `atomic_update`, one SQL statement, had the lowest burst p99 (85.4 ms).
-  `redis_counter` answered the most requests per second (4,413) but its p99 was
-  125.1 ms.
-- **A bigger connection pool did not help, and made the tail worse.** I expected
-  the Redis tail to come from requests waiting for one of 10 database
-  connections. The pool test contradicts that: going from 5 to 40 connections
-  left throughput roughly flat and raised p99 for `redis_counter` (71.8 ms to
-  163.3 ms) and `unit_rows` (82.1 ms to 229.2 ms). One explanation consistent
-  with this is that more connections mean more work competing for the same 8
-  CPUs, which the load generator also shares. This test does not prove that
-  cause; it has 3 runs per cell and the runs are noisy.
-- **Every order was paid exactly once, even with 30% of payment calls failing.**
-  Across 4,500 orders (500 per run, 3 runs at each of 0%, 10% and 30% injected
-  failures, 4 workers), all 4,500 ended paid with exactly one charge each: 0
-  double charges, 0 orders left unresolved, 0 runs breaking a rule. At 30%, the
-  provider's idempotency key absorbed 254 repeat charge attempts that would
-  otherwise have charged a buyer twice.
-- **Killing real processes mid-checkout lost nothing.** A real API or worker
-  process was killed with `SIGKILL` 60 times: 20 times inside the checkout
-  transaction, 20 times after the order was saved but before the buyer got an
-  answer, and 20 times after the charge but before the order was marked paid.
-  Every one of the 60 orders ended paid with exactly one charge: 0 lost orders,
-  0 duplicate orders, 0 double charges, 0 rounds breaking a rule.
-- **A waiting room cut the crowd at the database from 1,000 requests to at most
-  21, and decided who wins.** With no waiting room, all 1,000 reservation
-  requests were in flight at once. With one letting in 100 buyers a second, the
-  peak was 5 to 8 (first come first served) and 9 to 21 (lottery). First come
-  first served gave 99 of the 100 units to the first 100 buyers in line in 3 of
-  3 runs; the 100th went to buyer 101 or 102, because buyers check their place
-  at intervals and one early buyer checked after a later one. The lottery gave
-  those first 100 buyers 11 to 15 units, close to the 10 that chance predicts.
-  The price is time: the stock sold out in 1.05 to 1.12 s with a waiting room
-  against 0.34 to 0.47 s without. All 9 runs sold exactly 100 and broke no
-  rule. The app ran inside the test process, so these show order and crowding,
-  not speed.
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Python 3.12. The benchmarks
+also need [k6](https://k6.io).
 
-## The five strategies
-
-All five implement the same `reserve(drop, buyer)` contract and pass the same
-test suite when buyers arrive one at a time. They differ only in how they stop
-two buyers from taking the same unit.
-
-| Strategy | How it claims a unit | What it costs |
-|---|---|---|
-| `naive` | Read the stock, decide in Python, write the new number back | Two buyers can read the same number before either writes. It oversells. Kept as the control group |
-| `row_lock` | The same, but the read takes a row lock (`SELECT ... FOR UPDATE`) | Correct. Every buyer queues behind one row |
-| `atomic_update` | Check and subtract in one statement (`UPDATE ... WHERE available > 0`) | Correct, one round trip fewer. Still one hot row |
-| `redis_counter` | An atomic Lua script in Redis decides; the hold is then saved in PostgreSQL | Fast, and sold-out buyers never reach the database. But one purchase now writes to two systems that cannot commit together |
-| `unit_rows` | One row per unit; each buyer locks a different free row (`FOR UPDATE SKIP LOCKED`) | Correct and all in PostgreSQL, with no single hot row. Can say "sold out" slightly early while the last units are locked by requests that later fail |
-
-`unit_rows` is modelled on the pattern Shopify Engineering described in May 2026
-for moving inventory reservations from Redis into their SQL database. This is a
-small PostgreSQL version of the idea, not a reproduction of their system.
-
-## How correctness is judged
-
-After every test and every benchmark run, a checker (`src/drop/verify.py`) looks
-only at the final rows in the database and tests six rules. It does not know
-which strategy ran.
-
-1. **No oversell.** Live holds never exceed the units for sale.
-2. **One per customer.** No buyer holds two units of the same drop. A partial
-   unique index enforces this in the database itself.
-3. **Conservation.** Live holds plus remaining stock equals the units for sale.
-   This catches units that silently go missing.
-4. **Orders match.** Every checked-out hold has exactly one open order.
-5. **Money matches.** Every paid order has exactly one charge at the payment
-   provider, and no charge exists for an order that is not paid.
-6. **Nothing is lost.** Every unpaid order still has a job that will pay it.
-
-Two races are forced to happen every time in the test suite instead of being
-left to luck:
-
-- **The lost update.** A pause point holds two buyers after both have read
-  "1 left". Both then write "0 left" and both get the unit.
-- **The dual write.** The request is killed after Redis has given out a unit and
-  before PostgreSQL has recorded who got it. The checker reports one missing
-  unit, and `src/drop/reconcile.py` repairs the counter from PostgreSQL.
-
-## Holds expire
-
-A reservation is a hold with a deadline. If the buyer does not check out in
-time, a background sweeper marks the hold expired and returns the unit to
-stock. Several sweepers can run at once without returning a unit twice, and a
-hold can be checked out or expired but never both, because both paths read the
-database clock.
-
-## Checkout survives failure
-
-Paying is slow and unreliable, so checkout does not wait for it. In one database
-transaction it confirms the hold, creates a pending order and queues a payment
-job, then answers `202 Accepted`. A worker takes the payment afterwards.
-
-- **Idempotency keys.** A buyer who retries a checkout with the same
-  `Idempotency-Key` gets the original answer back. Twenty simultaneous retries
-  create one order and one job.
-- **Retries with backoff.** A failed payment call is retried with exponentially
-  growing, jittered waits.
-- **Dead-letter queue.** A job that can never succeed is parked where it can be
-  read (`GET /admin/dead-jobs`), the order is failed, and its unit goes back on
-  sale.
-- **The provider is idempotent too.** The mock payment provider can take the
-  money and then report an error. The retry carries the same key, so it charges
-  once.
-- **A dead worker loses nothing.** If the worker dies after the charge and
-  before the order is marked paid, the job's lock runs out and another worker
-  finishes it without a second charge.
-- **Real processes are killed to prove it.** The test suite starts the API and
-  the worker as separate programs and kills them with `SIGKILL` at four points:
-  inside the checkout transaction, just after it commits, after the charge, and
-  between the Redis and PostgreSQL writes. After each kill the database is
-  checked against the six rules.
-
-## Waiting room
-
-A drop can be given a waiting room and an opening time. Buyers line up in Redis
-before the sale opens, and once it opens a set number per second are let
-through to the reservation endpoint. Everyone else is answered from Redis
-alone, so a crowd standing in line costs the database nothing.
-
-- One Lua script lets the next buyers in and answers the caller. It works like a
-  token bucket: time passing earns admissions at the drop's rate, capped at one
-  second's worth so a quiet spell cannot turn into a flood. It runs inside
-  Redis, so it stays correct with several copies of the API.
-- The order is first come first served, or a lottery in which every buyer who
-  lined up before the opening gets a random place.
-- A buyer whose turn has not come is refused with `403` before a database
-  connection is borrowed. A turn expires if it is not used.
-
-`bench/waitroom.py` sells the same drop with no waiting room, with first come
-first served, and with a lottery, and records who won, how many reservation
-requests were in flight at once, and the six rules.
-
-## Live stock and the web page
-
-`GET /drops/{id}/events` is a Server-Sent Events stream: the browser keeps one
-connection open and the server writes the stock number down it when it changes.
-
-- Whatever changes the stock (a reservation, an expired hold, a failed payment
-  in the separate worker process) publishes a small message on a Redis channel.
-- Each API process holds one Redis subscription for all drops. For each drop
-  being watched it reads the stock once per change and hands the same answer to
-  every viewer, at most ten times a second.
-- Redis pub/sub does not redeliver a missed message, so the stock is also
-  re-read every few seconds. A viewer can be briefly out of date, never stuck.
-
-The page in `web/` (React and TypeScript, built with Vite) shows the live
-number, the buyer's place in line, the hold countdown and the payment result.
-The API serves the built page itself, so page and API share one address.
-
-## Run it yourself
-
-Requires Docker, [uv](https://docs.astral.sh/uv/), Python 3.12 and, for the
-benchmarks, [k6](https://k6.io).
+Tests:
 
 ```
 docker compose up -d
@@ -292,41 +186,17 @@ uv run python -m drop.migrate
 uv run pytest -q
 ```
 
-Or run the whole system in containers (database, Redis, migrations, API and a
-separate payment worker), then check it end to end from the outside:
+The whole thing in containers, then a check from outside:
 
 ```
 docker compose --profile app up -d --build
 uv run python scripts/smoke.py http://localhost:8000
 ```
 
-Then open http://localhost:8000 for the web page. On a server the public can
-reach, set `ADMIN_TOKEN` so that only you can create drops.
+The page is at http://localhost:8000 and the API docs at
+http://localhost:8000/docs.
 
-To develop without the containers, start the API yourself and open the
-interactive docs at http://localhost:8000/docs:
-
-```
-uv run uvicorn drop.main:app --reload
-```
-
-### Put it on a server
-
-The demo runs on one AWS EC2 machine (t3.small, Ubuntu). In AWS CloudShell:
-
-```
-git clone https://github.com/VICSTIC08/drop.git
-sh drop/scripts/aws-launch.sh you@example.com
-```
-
-That creates a firewall with only the web ports open to the public, starts the
-machine, and sets a budget alert for the email given. On its first boot the
-machine installs Docker, clones this repo and runs `scripts/server.sh`, which
-starts the same containers as above plus [Caddy](https://caddyserver.com) in
-front for HTTPS. The database, Redis and the API are not reachable from outside;
-Caddy is the only way in. `scripts/aws-teardown.sh` deletes the machine.
-
-Reproduce the benchmarks, tables and figure:
+Benchmarks:
 
 ```
 uv run python bench/run.py burst
@@ -340,34 +210,44 @@ uv run python bench/table.py --readme
 uv run python bench/figure.py
 ```
 
-## Limits of these numbers
+## Deploy
 
-- The load generator, the API and both databases share one laptop, so the load
-  generator competes with the system it is measuring. The numbers compare the
-  strategies with each other. They say nothing about production scale.
-- The API is a single Python process.
-- The demo is one machine with the database on its own disk and no backups. If
-  the machine goes, so does the data.
-- Buyers are opaque IDs sent in a header. There are no accounts, and the
-  payment provider is a mock that fails on purpose.
-- Every reservation borrows a PostgreSQL connection, including the ones the
-  Redis strategy turns away, which understates what that strategy could do.
-- The waiting-room experiment runs the app inside the test process. It shows
-  order and crowding, not speed.
-- The waiting room lets buyers in at a fixed rate. It does not slow down when
-  the stock is gone, and a lottery is only fair among buyers who lined up before
-  the opening.
+The demo is one EC2 machine (t3.small, Ubuntu) running the same containers with
+[Caddy](https://caddyserver.com) in front for HTTPS. In AWS CloudShell:
 
-## What is next
+```
+git clone https://github.com/VICSTIC08/drop.git
+sh drop/scripts/aws-launch.sh you@example.com
+sh drop/scripts/aws-fixed-ip.sh
+```
 
-A public "try to make it oversell" event on the live demo, and re-running the
-benchmarks against the server from a separate load machine.
+The first script creates the firewall, the machine and a budget alert. The
+machine sets itself up on first boot. Only ports 80 and 443 are open to the
+public; the database, Redis and the API are not reachable from outside.
+`scripts/aws-teardown.sh` deletes everything.
+
+To run the burst against a deployed copy:
+
+```
+LIVE_URL=https://your-server ADMIN_TOKEN=... uv run python bench/live.py
+```
+
+## Limits
+
+- Laptop numbers: the load generator shares the machine with the system it is
+  measuring. They compare the strategies with each other and nothing more.
+- The live run goes over home internet to a 2-CPU server, so its timings are
+  slow and say little about the code. It shows the count is right.
+- No real accounts or payments. Buyers are random ids and the payment provider
+  is a mock that fails on purpose.
+- One machine, one database, no backups.
+- The waiting room lets people in at a fixed rate even after the stock is gone.
 
 ## Stack
 
 Python 3.12, FastAPI, PostgreSQL 18, Redis 8, psycopg 3 (raw SQL, no ORM),
-React, TypeScript, Vite, Docker Compose, Caddy, AWS EC2, pytest, k6,
-GitHub Actions.
+React, TypeScript, Vite, Docker Compose, Caddy, AWS EC2, pytest, k6, GitHub
+Actions.
 
 ## Licence
 
