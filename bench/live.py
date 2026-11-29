@@ -34,7 +34,7 @@ async def run_once(
     async with httpx.AsyncClient(base_url=base_url, timeout=60, limits=limits) as client:
         drop = await client.post(
             "/drops",
-            json={"name": f"Stampede test {number}", "total_units": units, "strategy": "unit_rows"},
+            json={"name": f"load test {number}", "total_units": units, "strategy": "unit_rows"},
             headers={"X-Admin-Token": token} if token else {},
         )
         drop.raise_for_status()
