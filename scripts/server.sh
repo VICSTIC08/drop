@@ -22,7 +22,8 @@ if [ ! -f .env ]; then
     host=$(echo "$ip" | tr . -).sslip.io
     umask 077
     {
-        echo "ADMIN_TOKEN=$(openssl rand -hex 24)"
+        # Use the token handed in by scripts/aws-launch.sh, or make one.
+        echo "ADMIN_TOKEN=${ADMIN_TOKEN:-$(openssl rand -hex 24)}"
         echo "SITE_ADDRESS=$host"
     } > .env
     echo "wrote .env for $host"

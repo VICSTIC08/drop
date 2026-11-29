@@ -11,6 +11,7 @@ import {
   watchStock,
 } from "./api";
 import { clock, money, secondsUntil, useNow } from "./hooks";
+import { StockBoard } from "./StockBoard";
 import { loadPurchase, type Purchase, savePurchase, userId } from "./storage";
 
 // Where this buyer is in the purchase. Exactly one of these is true at a time,
@@ -167,25 +168,41 @@ export function DropPage({ dropId }: { dropId: string }) {
   const opensIn = secondsUntil(drop.starts_at, now);
   const gated = drop.admit_per_second !== null;
 
+  const mine = step.at === "holding" || step.at === "paying" || step.at === "paid";
+
   return (
-    <article className="ticket">
-      <header>
-        <p className="eyebrow">
-          {money(drop.price_cents)} · one per person
-          {gated && ` · waiting room, ${drop.queue_mode === "fifo" ? "first come first served" : "lottery"}`}
-        </p>
+    <article className="drop">
+      <header className="drop-head">
         <h1>{drop.name}</h1>
+        <dl className="facts">
+          <div>
+            <dt>Price</dt>
+            <dd>{money(drop.price_cents)}</dd>
+          </div>
+          <div>
+            <dt>Limit</dt>
+            <dd>One per person</dd>
+          </div>
+          <div>
+            <dt>Entry</dt>
+            <dd>
+              {!gated && "Open to everyone at once"}
+              {gated && drop.queue_mode === "fifo" && "Waiting room, first come first served"}
+              {gated && drop.queue_mode === "lottery" && "Waiting room, random order"}
+            </dd>
+          </div>
+        </dl>
       </header>
 
       <section className="stock" aria-live="polite">
-        <span className="stock-number">{available}</span>
-        <span className="stock-label">
-          of {total} left
-          <span className={live ? "pulse on" : "pulse"} title={live ? "Live" : "Reconnecting"} />
-        </span>
-        <div className="bar" role="presentation">
-          <div className="bar-fill" style={{ width: `${(available / total) * 100}%` }} />
-        </div>
+        <p className="stock-count">
+          <span className="stock-number">{available}</span>
+          <span className="stock-label">
+            of {total} left
+            <span className={live ? "pulse on" : "pulse"} title={live ? "Live" : "Reconnecting"} />
+          </span>
+        </p>
+        <StockBoard available={available} total={total} mine={mine} />
       </section>
 
       <section className="action">
