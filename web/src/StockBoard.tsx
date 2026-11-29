@@ -9,18 +9,16 @@ type Props = {
   total: number;
   /** Show one square as this buyer's own (held or bought). */
   mine?: boolean;
-  /** A small strip for lists, without the caption. */
-  compact?: boolean;
 };
 
-export function StockBoard({ available, total, mine = false, compact = false }: Props) {
-  const squares = Math.min(total, compact ? 40 : MAX_SQUARES);
+export function StockBoard({ available, total, mine = false }: Props) {
+  const squares = Math.min(total, MAX_SQUARES);
   const unitsPerSquare = total / squares;
   const filled = Math.min(squares, Math.ceil(available / unitsPerSquare));
-  const columns = compact ? squares : squares <= 100 ? 10 : 20;
+  const columns = squares <= 100 ? 10 : 20;
 
   return (
-    <div className={compact ? "board compact" : "board"}>
+    <div className="board">
       <div
         className="board-grid"
         style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
@@ -32,21 +30,8 @@ export function StockBoard({ available, total, mine = false, compact = false }: 
           return <span key={index} className={`square ${kind}`} />;
         })}
       </div>
-      {!compact && (
-        <p className="board-key">
-          <span className="square left" /> left
-          <span className="square gone" /> taken
-          {mine && (
-            <>
-              <span className="square mine" /> yours
-            </>
-          )}
-          {unitsPerSquare > 1 && (
-            <span className="board-scale">
-              one square is about {Math.round(unitsPerSquare)} units
-            </span>
-          )}
-        </p>
+      {unitsPerSquare > 1 && (
+        <p className="muted">One square is about {Math.round(unitsPerSquare)} units.</p>
       )}
     </div>
   );

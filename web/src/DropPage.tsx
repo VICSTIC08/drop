@@ -174,24 +174,11 @@ export function DropPage({ dropId }: { dropId: string }) {
     <article className="drop">
       <header className="drop-head">
         <h1>{drop.name}</h1>
-        <dl className="facts">
-          <div>
-            <dt>Price</dt>
-            <dd>{money(drop.price_cents)}</dd>
-          </div>
-          <div>
-            <dt>Limit</dt>
-            <dd>One per person</dd>
-          </div>
-          <div>
-            <dt>Entry</dt>
-            <dd>
-              {!gated && "Open to everyone at once"}
-              {gated && drop.queue_mode === "fifo" && "Waiting room, first come first served"}
-              {gated && drop.queue_mode === "lottery" && "Waiting room, random order"}
-            </dd>
-          </div>
-        </dl>
+        <p className="muted">
+          {money(drop.price_cents)}, one per person
+          {gated && drop.queue_mode === "fifo" && ", waiting room (first come first served)"}
+          {gated && drop.queue_mode === "lottery" && ", waiting room (random order)"}
+        </p>
       </header>
 
       <section className="stock" aria-live="polite">
