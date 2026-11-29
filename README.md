@@ -96,6 +96,18 @@ Commit `5c14950`. Raw data: `bench/results/20261129-203555-5c14950/crash.json`.
 | Waiting room, lottery | 100 | 11–15 | 9–21 | 1.049–1.094 | 0 of 3 |
 
 Lowest to highest over 3 runs per row. The app ran inside the test process, so this shows order and crowding, not speed. Commit `a9a83dc`. Raw data: `bench/results/20261129-214845-a9a83dc/waitroom.json`.
+
+**On the deployed server, over the internet**: 100 units, 1000 buyers, 200 at a time, per-unit rows.
+
+| Run | Units sold | Buyers told sold out | Left afterwards | Seconds | p50 ms | p99 ms |
+|---|---|---|---|---|---|---|
+| 1 | 100 | 900 | 0 | 15.47 | 2346.0 | 7754.6 |
+| 2 | 100 | 900 | 0 | 13.214 | 1628.0 | 9085.3 |
+| 3 | 100 | 900 | 0 | 16.231 | 2193.4 | 7093.3 |
+| 4 | 100 | 900 | 0 | 15.226 | 2281.5 | 8638.1 |
+| 5 | 100 | 900 | 0 | 13.26 | 1474.7 | 6514.5 |
+
+0 of 5 runs had a problem. Judged from outside through the public API (units sold, duplicate holds, stock left); the database rules cannot be read from outside. Timings include the internet between the client and the server (`https://52-14-9-145.sslip.io`, client Darwin 25.5.0 arm64), so they are not comparable with the laptop tables. Commit `4b74b01`. Raw data: `bench/results/20261129-231246-4b74b01/live.json`.
 <!-- results:end -->
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)

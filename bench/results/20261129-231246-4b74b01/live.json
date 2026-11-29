@@ -1,0 +1,90 @@
+{
+  "experiment": "live",
+  "variants": [
+    {
+      "units": 100,
+      "buyers": 1000,
+      "at_a_time": 200
+    }
+  ],
+  "repeats": 5,
+  "started_at_utc": "20261129-231246",
+  "environment": {
+    "target": "https://52-14-9-145.sslip.io",
+    "client": "Darwin 25.5.0 arm64",
+    "git_commit": "4b74b01",
+    "note": "buyers sent from the client machine over the internet; timings include the network and are not comparable with the laptop runs"
+  },
+  "runs": [
+    {
+      "repeat": 1,
+      "drop_id": "6c010940-8f26-42bd-bd4a-b366d35b451e",
+      "sold": 100,
+      "distinct_holds": 100,
+      "told_sold_out": 900,
+      "other_answers": {},
+      "left_afterwards": 0,
+      "seconds": 15.47,
+      "requests_per_second": 64.6,
+      "p50_ms": 2346.0,
+      "p99_ms": 7754.6,
+      "problems": []
+    },
+    {
+      "repeat": 2,
+      "drop_id": "cd355480-15ec-4624-953b-1662e04df33a",
+      "sold": 100,
+      "distinct_holds": 100,
+      "told_sold_out": 900,
+      "other_answers": {},
+      "left_afterwards": 0,
+      "seconds": 13.214,
+      "requests_per_second": 75.7,
+      "p50_ms": 1628.0,
+      "p99_ms": 9085.3,
+      "problems": []
+    },
+    {
+      "repeat": 3,
+      "drop_id": "51a12799-3607-40ef-b3c4-d99279da96dd",
+      "sold": 100,
+      "distinct_holds": 100,
+      "told_sold_out": 900,
+      "other_answers": {},
+      "left_afterwards": 0,
+      "seconds": 16.231,
+      "requests_per_second": 61.6,
+      "p50_ms": 2193.4,
+      "p99_ms": 7093.3,
+      "problems": []
+    },
+    {
+      "repeat": 4,
+      "drop_id": "8b3b3743-2c58-49a3-b477-656de474fcd9",
+      "sold": 100,
+      "distinct_holds": 100,
+      "told_sold_out": 900,
+      "other_answers": {},
+      "left_afterwards": 0,
+      "seconds": 15.226,
+      "requests_per_second": 65.7,
+      "p50_ms": 2281.5,
+      "p99_ms": 8638.1,
+      "problems": []
+    },
+    {
+      "repeat": 5,
+      "drop_id": "c3400fc6-d094-4c5f-91f6-31d1f678f315",
+      "sold": 100,
+      "distinct_holds": 100,
+      "told_sold_out": 900,
+      "other_answers": {},
+      "left_afterwards": 0,
+      "seconds": 13.26,
+      "requests_per_second": 75.4,
+      "p50_ms": 1474.7,
+      "p99_ms": 6514.5,
+      "problems": []
+    }
+  ]
+}
