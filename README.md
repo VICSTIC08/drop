@@ -83,6 +83,16 @@ Totals over 3 runs per row. Commit `0e78f8b`. Raw data: `bench/results/20261129-
 | Worker, after the charge, before marking the order paid | 20 | 20 | 20 | 20 | 0 | 0 of 20 |
 
 Commit `5c14950`. Raw data: `bench/results/20261129-203555-5c14950/crash.json`.
+
+**Waiting room**: 100 units, 1000 buyers. With a waiting room, every buyer lines up before the sale opens and 100 are let in per second.
+
+| Setup | Units sold | Units that went to the first 100 in line | Reservation requests in flight at once (peak) | Seconds to sell out | Runs breaking a rule |
+|---|---|---|---|---|---|
+| No waiting room | 100 | no line | 1000 | 0.335–0.465 | 0 of 3 |
+| Waiting room, first come first served | 100 | 99 | 5–8 | 1.07–1.116 | 0 of 3 |
+| Waiting room, lottery | 100 | 11–15 | 9–21 | 1.049–1.094 | 0 of 3 |
+
+Lowest to highest over 3 runs per row. The app ran inside the test process, so this shows order and crowding, not speed. Commit `a9a83dc`. Raw data: `bench/results/20261129-214845-a9a83dc/waitroom.json`.
 <!-- results:end -->
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)
