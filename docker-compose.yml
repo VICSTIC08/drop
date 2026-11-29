@@ -1,3 +1,19 @@
+# Two ways to use this file:
+#
+#   docker compose up -d
+#       Starts only PostgreSQL and Redis. You run the API on your own machine with
+#       uv, which is the quickest loop while developing and testing.
+#
+#   docker compose --profile app up -d --build
+#       Also builds and starts the API and the worker in containers, after running
+#       the migrations. This is the whole system, the same way it runs on a server.
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://drop:drop@postgres:5432/drop
+  REDIS_URL: redis://redis:6379/0
+  # Set ADMIN_TOKEN in the shell (or a .env file) on any server the public can reach.
+  ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+
 services:
   postgres:
     image: postgres:18
@@ -6,7 +22,7 @@ services:
       POSTGRES_PASSWORD: drop
       POSTGRES_DB: drop
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -14,16 +30,66 @@ services:
       interval: 2s
       timeout: 2s
       retries: 30
+    restart: unless-stopped
 
   redis:
     image: redis:8
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 2s
       retries: 30
+    restart: unless-stopped
+
+  migrate:
+    profiles: ["app"]
+    build: .
+    command: ["python", "-m", "drop.migrate"]
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: ["app"]
+    build: .
+    environment:
+      <<: *app-environment
+      # Payments are handled by the separate worker container below.
+      WORKER_INTERVAL_SECONDS: "0"
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    profiles: ["app"]
+    build: .
+    command: ["python", "-m", "drop.worker"]
+    environment:
+      <<: *app-environment
+      SWEEP_INTERVAL_SECONDS: "0"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:

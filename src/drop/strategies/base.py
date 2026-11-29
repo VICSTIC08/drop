@@ -5,6 +5,9 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
+from redis.asyncio import Redis
+
+from drop.live import announce
 
 ONE_PER_CUSTOMER_INDEX = "holds_one_live_per_user_idx"
 
@@ -39,6 +42,11 @@ class ReservationStrategy:
     """
 
     name: str
+
+    def __init__(self, redis: Redis | None = None):
+        # Only used to tell live viewers that stock changed; most strategies never
+        # read or write stock in Redis.
+        self.redis = redis
 
     async def reserve(self, conn: AsyncConnection, drop_id: UUID, user_id: UUID) -> ReserveResult:
         try:
@@ -78,8 +86,8 @@ class ReservationStrategy:
         )
 
     async def after_release_committed(self, drop_id: UUID, units: int) -> None:
-        """Called after the release transaction has committed. Most need nothing."""
-        return None
+        """Called after the release transaction has committed: units are back in stock."""
+        await announce(self.redis, drop_id)
 
 
 async def create_hold(conn: AsyncConnection, drop_id: UUID, user_id: UUID) -> ReserveResult:

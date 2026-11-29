@@ -43,7 +43,7 @@ class RedisCounterStrategy(ReservationStrategy):
     name = "redis_counter"
 
     def __init__(self, redis: Redis):
-        self.redis = redis
+        super().__init__(redis)
         self._claim = redis.register_script(CLAIM_SCRIPT)
 
     async def reserve(self, conn: AsyncConnection, drop_id: UUID, user_id: UUID) -> ReserveResult:
@@ -81,6 +81,7 @@ class RedisCounterStrategy(ReservationStrategy):
         # Second half of a dual write. If the process dies right here the units stay
         # missing from Redis until `reconcile` runs.
         await self.redis.incrby(stock_key(drop_id), units)
+        await super().after_release_committed(drop_id, units)
 
     async def _rebuild_counter(self, conn: AsyncConnection, drop_id: UUID) -> None:
         """Redis lost the counter (restart, eviction). Postgres is the source of truth."""

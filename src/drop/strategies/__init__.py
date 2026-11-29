@@ -15,10 +15,10 @@ SAFE_STRATEGIES = [name for name in STRATEGY_NAMES if name != "naive"]
 
 def build_strategies(redis: Redis) -> dict[str, ReservationStrategy]:
     strategies = [
-        NaiveStrategy(),
-        RowLockStrategy(),
-        AtomicUpdateStrategy(),
+        NaiveStrategy(redis),
+        RowLockStrategy(redis),
+        AtomicUpdateStrategy(redis),
         RedisCounterStrategy(redis),
-        UnitRowsStrategy(),
+        UnitRowsStrategy(redis),
     ]
     return {strategy.name: strategy for strategy in strategies}
