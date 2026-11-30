@@ -36,7 +36,12 @@ DEFAULT_POOL = 10
 
 # Files the benchmark itself produces. They must not count as "uncommitted code
 # changes", otherwise the first run makes every later run look dirty.
-GENERATED = [":(exclude)bench/results", ":(exclude)figures", ":(exclude)README.md"]
+GENERATED = [
+    ":(exclude)bench/results",
+    ":(exclude)figures",
+    ":(exclude)README.md",
+    ":(exclude)EXPERIMENTS.md",
+]
 
 # burst:      far more buyers than units, the flash-sale moment. "Does it oversell?"
 # throughput: a unit for every buyer, so every request does the full work of reserving.
