@@ -1,6 +1,6 @@
 #!/bin/sh
-# Run one experiment from the committed code, rebuild the README tables from the
-# result files, and ship both.
+# Run one experiment from the committed code, rebuild the tables in EXPERIMENTS.md
+# and README.md from the result files, and ship both.
 # Usage: sh scripts/results.sh <experiment-file> <branch-name> "<commit message>"
 # Example: sh scripts/results.sh waitroom docs/waitroom-results "docs: waiting-room results"
 set -e
