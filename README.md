@@ -9,6 +9,11 @@ the server crashes mid-purchase.
 
 Live demo: https://52-14-9-145.sslip.io
 
+On the demo you pick a strategy and run a whole sale on the server: 1,000
+buyers, checkout, payment (with failures, or a worker stopping, if you want),
+then the same six checks the tests use. Hover any unit to see what happened
+to it.
+
 ## Results
 
 I built the reserve step five ways and timed each on my laptop.
@@ -59,7 +64,8 @@ uv run pytest -q
 
 ## Limits
 
-Laptop benchmarks. Mock payments. One server, no backups.
+Laptop benchmarks. Mock payments. One server, no backups. The demo's buyers
+run inside the server, so its times leave out the network.
 
 ## Stack
 

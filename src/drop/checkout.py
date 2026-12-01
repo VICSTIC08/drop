@@ -70,9 +70,14 @@ async def _checkout_in_transaction(
             {"hold_id": hold_id, "user_id": user_id, "drop_id": confirmed["drop_id"]},
         )
         order = await cur.fetchone()
+        # Demo orders go to the demo's own queue (see migrations/006_demo.sql).
         await conn.execute(
-            "INSERT INTO jobs (kind, payload) VALUES ('charge_payment', %s)",
-            (Jsonb({"order_id": str(order["id"])}),),
+            """
+            INSERT INTO jobs (kind, payload, queue)
+            SELECT 'charge_payment', %s, CASE WHEN d.demo THEN 'demo' ELSE 'default' END
+            FROM drops d WHERE d.id = %s
+            """,
+            (Jsonb({"order_id": str(order["id"])}), confirmed["drop_id"]),
         )
         if idempotency_key is not None:
             await conn.execute(

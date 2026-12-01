@@ -50,8 +50,10 @@ def backoff_seconds(attempt: int, base: float, rng: random.Random | None = None)
     return ceiling * rng.uniform(0.5, 1.0)
 
 
-async def claim_job(pool: AsyncConnectionPool, lock_seconds: float | None = None) -> Job | None:
-    """Take the next job that is ready, or return None.
+async def claim_job(
+    pool: AsyncConnectionPool, lock_seconds: float | None = None, queue: str = "default"
+) -> Job | None:
+    """Take the next job that is ready from one queue, or return None.
 
     Ready means: queued and due, or "running" under a lock that has expired
     (its worker died or stalled). SKIP LOCKED lets many workers claim at once
@@ -69,15 +71,16 @@ async def claim_job(pool: AsyncConnectionPool, lock_seconds: float | None = None
                 updated_at = now()
             WHERE id = (
                 SELECT id FROM jobs
-                WHERE (status = 'queued' AND run_at <= now())
-                   OR (status = 'running' AND locked_until <= now())
+                WHERE queue = %s
+                  AND ((status = 'queued' AND run_at <= now())
+                    OR (status = 'running' AND locked_until <= now()))
                 ORDER BY run_at
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
             )
             RETURNING id, kind, payload, attempts, max_attempts
             """,
-            (lock_seconds,),
+            (lock_seconds, queue),
         )
         row = await cur.fetchone()
     return Job(**row) if row else None
@@ -90,9 +93,10 @@ async def run_one_job(
     *,
     backoff_base: float | None = None,
     lock_seconds: float | None = None,
+    queue: str = "default",
 ) -> bool:
     """Claim and handle one job. Returns False when there was nothing ready to do."""
-    job = await claim_job(pool, lock_seconds)
+    job = await claim_job(pool, lock_seconds, queue)
     if job is None:
         return False
     base = config.job_backoff_base_seconds() if backoff_base is None else backoff_base
