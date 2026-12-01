@@ -17,6 +17,8 @@ class DropCreate(BaseModel):
     queue_mode: Literal["fifo", "lottery"] = "fifo"
     # When the sale opens. Must carry a time zone. Leave out to open immediately.
     starts_at: AwareDatetime | None = None
+    # Made by the live demo: hidden from the list, paid from the demo's own queue.
+    demo: bool = False
 
 
 class DropOut(BaseModel):

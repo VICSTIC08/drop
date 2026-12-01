@@ -15,6 +15,8 @@ from redis.asyncio import BlockingConnectionPool, Redis
 from drop import config
 from drop.checkout import CheckoutError, checkout
 from drop.db import make_pool
+from drop.demo import DemoRunner
+from drop.demo import router as demo_router
 from drop.live import StockHub, announce, stream
 from drop.payments import MockPaymentProvider
 from drop.schemas import DropCreate, DropOut, HoldOut, OrderOut, QueuePlace
@@ -101,6 +103,7 @@ def create_app(
         app.state.hub = StockHub(redis, load_stock)
         await app.state.hub.start()
         app.state.payments = MockPaymentProvider(pool, config.payment_failure_rates())
+        app.state.demo = DemoRunner(app, url)
         background = []
         if interval > 0:
             background.append(sweep_forever(pool, app.state.strategies, interval))
@@ -110,6 +113,7 @@ def create_app(
             )
         tasks = [asyncio.create_task(coroutine) for coroutine in background]
         yield
+        await app.state.demo.close()
         for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -133,6 +137,7 @@ def create_app(
             SELECT {DROP_COLUMNS}
             FROM drops d
             JOIN inventory_counters c ON c.drop_id = d.id
+            WHERE NOT d.demo
             ORDER BY d.created_at DESC
             LIMIT 20
             """
@@ -150,8 +155,8 @@ def create_app(
             cur = await conn.execute(
                 """
                 INSERT INTO drops (name, total_units, strategy, hold_seconds, price_cents,
-                                   admit_per_second, admit_seconds, queue_mode, starts_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   admit_per_second, admit_seconds, queue_mode, starts_at, demo)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
@@ -164,6 +169,7 @@ def create_app(
                     body.admit_seconds,
                     body.queue_mode,
                     body.starts_at,
+                    body.demo,
                 ),
             )
             drop_id = (await cur.fetchone())["id"]
@@ -299,6 +305,8 @@ def create_app(
             """
         )
         return await cur.fetchall()
+
+    app.include_router(demo_router)
 
     # The web page, if it has been built. Mounted last so it never hides an API route.
     if Path(config.web_dir()).is_dir():

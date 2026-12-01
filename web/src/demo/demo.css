@@ -1,0 +1,737 @@
+/* The demo page. White page, cool grey panels, one family (IBM Plex Sans), mono
+   only for code. Colour carries meaning and nothing else: cobalt is sold, red is
+   sold beyond stock, amber is payment trouble, green is a rule that held. */
+
+.shell.wide {
+  max-width: 76rem;
+}
+
+.masthead nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.masthead nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.masthead nav a:hover,
+.masthead nav a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.demo {
+  --radius: 10px;
+  display: grid;
+  gap: 2rem;
+}
+
+.demo h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.demo .fine {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.demo a {
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- intro ---------- */
+
+.demo-intro h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.demo-intro p {
+  margin: 0;
+  max-width: 46rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+
+/* ---------- layout ---------- */
+
+.demo-layout {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 62rem) {
+  .demo-layout {
+    grid-template-columns: 21rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* ---------- controls ---------- */
+
+.controls {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.controls fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.controls legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.strategies {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.strategies label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.strategies label:hover {
+  background: var(--panel);
+}
+
+.strategies label.picked {
+  border-color: var(--ink);
+  background: var(--bg);
+}
+
+.strategies input {
+  accent-color: var(--blue);
+  margin: 0;
+}
+
+.strategy-title {
+  font-weight: 500;
+}
+
+.strategy-name {
+  color: var(--muted);
+  font: 0.75rem "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.explain {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.explain p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.code {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font: 0.78rem/1.55 "IBM Plex Mono", ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code .keyword {
+  color: var(--blue);
+}
+
+.code .comment {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.source {
+  justify-self: start;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.options {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  cursor: pointer;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch {
+  position: relative;
+  width: 2.1rem;
+  height: 1.2rem;
+  margin-top: 0.1rem;
+  border-radius: 999px;
+  background: #cfd4dd;
+  transition: background-color 0.15s ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s ease;
+}
+
+.toggle input:checked + .switch {
+  background: var(--blue);
+}
+
+.toggle input:checked + .switch::after {
+  transform: translateX(0.9rem);
+}
+
+.toggle input:focus-visible + .switch {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.toggle-title {
+  display: block;
+  font-weight: 500;
+}
+
+.toggle-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.start {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font: 600 1rem/1 "IBM Plex Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.start:hover:not(:disabled) {
+  background: var(--blue);
+}
+
+.start:disabled {
+  opacity: 1;
+  background: #c9ced8;
+  color: #fff;
+}
+
+.message {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--bad);
+}
+
+/* ---------- stage ---------- */
+
+.stage {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1.5rem;
+}
+
+.stage-head h2 {
+  font-size: 1.25rem;
+}
+
+.run-options {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.phases li {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.phases li.done {
+  color: var(--ink);
+}
+
+.phases li.done::before {
+  content: "✓ ";
+  color: var(--good);
+}
+
+.phases li.now {
+  background: var(--ink);
+  color: #fff;
+}
+
+.stage-body {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 46rem) {
+  .stage-body {
+    grid-template-columns: minmax(0, 27rem) minmax(13rem, 1fr);
+    align-items: start;
+  }
+}
+
+.dot-grid {
+  width: 100%;
+}
+
+.dot-grid canvas {
+  display: block;
+  cursor: crosshair;
+}
+
+.overflow {
+  margin-top: 1rem;
+}
+
+.overflow p {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  color: var(--bad);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.legend i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+}
+
+.legend i.dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--orange);
+  vertical-align: 0.05rem;
+}
+
+.legend i.ring {
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.readout {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.sold {
+  display: grid;
+  margin: 0;
+}
+
+.sold-number {
+  font-size: clamp(3rem, 6vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sold-label {
+  color: var(--muted);
+}
+
+.sold.over .sold-number {
+  color: var(--bad);
+}
+
+.readout dl,
+.ledger {
+  display: grid;
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.stat dt {
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat.sub dt {
+  padding-left: 1rem;
+  font-size: 0.875rem;
+}
+
+/* ---------- player ---------- */
+
+.player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.player button {
+  font: 500 0.875rem/1 "IBM Plex Sans", system-ui, sans-serif;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.player button:disabled {
+  color: #a5abb6;
+  cursor: default;
+}
+
+.player .play {
+  min-width: 5.5rem;
+}
+
+.speeds {
+  display: flex;
+}
+
+.speeds button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.speeds button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+
+.speeds button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.speeds button.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.player input[type="range"] {
+  flex: 1 1 10rem;
+  accent-color: var(--blue);
+}
+
+.clock {
+  min-width: 6.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.live {
+  margin-right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  background: var(--bad);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ---------- panels ---------- */
+
+.panels {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 62rem) {
+  .panels {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+  min-width: 0;
+}
+
+.panel .stat {
+  border-color: #dfe2e8;
+}
+
+.flight {
+  margin: 0.25rem 0 0;
+}
+
+.flight svg {
+  display: block;
+  width: 100%;
+  height: 4rem;
+}
+
+.flight .axis {
+  stroke: #cfd4dd;
+  stroke-width: 1;
+}
+
+.flight path {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.flight .in-flight {
+  stroke: var(--blue);
+}
+
+.flight .in-line {
+  stroke: #9aa3b2;
+}
+
+.flight figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.key {
+  display: inline-block;
+  width: 0.9rem;
+  height: 2px;
+  margin: 0 0.3rem 0.2rem 0;
+  vertical-align: middle;
+}
+
+.line-key {
+  margin-left: 0.75rem;
+  background: #9aa3b2;
+}
+
+.flight-key {
+  background: var(--blue);
+}
+
+.rules {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #dfe2e8;
+  font-size: 0.9375rem;
+}
+
+.rules .mark {
+  font-weight: 600;
+}
+
+.rules li.ok .mark {
+  color: var(--good);
+}
+
+.rules li.broken .mark,
+.rules li.broken {
+  color: var(--bad);
+}
+
+.rules li.pending {
+  color: var(--muted);
+}
+
+.rules .detail {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+/* ---------- history ---------- */
+
+.history {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.history th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.history .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history .bad {
+  color: var(--bad);
+}
+
+.history tr.current td {
+  background: var(--panel);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- hover card ---------- */
+
+.card {
+  position: fixed;
+  z-index: 10;
+  max-width: 18rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  pointer-events: none;
+  box-shadow: 0 6px 24px rgb(21 23 28 / 0.22);
+}
+
+.card ul {
+  margin: 0.3rem 0 0;
+  padding: 0 0 0 1rem;
+}
+
+.card li {
+  margin: 0.1rem 0;
+}
+
+.demo button:focus-visible,
+.demo a:focus-visible,
+.strategies label:has(input:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}

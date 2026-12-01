@@ -34,6 +34,11 @@ state for oversells, lost units and double charges.
 The crash tests kill the real process with SIGKILL at a few points in checkout.
 Raising an exception isn't the same thing, because cleanup code still runs.
 
+The live demo runs a whole sale inside the API process, through the real
+endpoints. Its orders go to their own job queue with their own workers, so a
+visitor who turns on payment failures never touches a real order. Only one sale
+runs at a time, and everyone watching sees the same one.
+
 It all runs on one AWS machine with Docker Compose. That keeps it simple, but
 there are no backups and nothing to fail over to. Next I'd add backups, a
 second server, and run the benchmarks from a separate machine.

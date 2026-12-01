@@ -13,4 +13,5 @@ def test_schema_migrations_records_each_file(database_url, db):
         "003_unit_rows",
         "004_checkout_pipeline",
         "005_waiting_room",
+        "006_demo",
     ]
