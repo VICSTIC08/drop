@@ -276,11 +276,11 @@ def render(data: dict) -> str:
 
 
 HOW = {
-    "naive": "read the stock, then write it back",
-    "row_lock": "lock the stock row",
-    "atomic_update": "one `UPDATE`",
-    "redis_counter": "count in Redis",
-    "unit_rows": "one row per unit, `SKIP LOCKED`",
+    "naive": "read, then write (baseline, lost-update race)",
+    "row_lock": "pessimistic lock, `SELECT ... FOR UPDATE`",
+    "atomic_update": "conditional `UPDATE ... WHERE available > 0`",
+    "redis_counter": "atomic Lua script in Redis",
+    "unit_rows": "one row per unit, `FOR UPDATE SKIP LOCKED`",
 }
 
 
@@ -294,7 +294,7 @@ def render_summary(burst: dict, throughput: dict) -> str:
         speed[run["strategy"]].append(run)
     b = burst["variants"][0]
     lines = [
-        f"| Strategy | How | Sold (of {b['units']}) | Requests/s | p99 ms |",
+        f"| Strategy | Method | Sold (of {b['units']}) | Requests/s | p99 ms |",
         "|---|---|---|---|---|",
     ]
     for strategy, values in sold.items():

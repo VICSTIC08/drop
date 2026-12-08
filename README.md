@@ -2,47 +2,61 @@
 
 [![CI](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml/badge.svg)](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml)
 
-A flash-sale backend that does not oversell.
-
-100 units, 1,000 buyers at once. Exactly 100 get sold, one per buyer, even if
-the server crashes mid-purchase.
+A flash-sale backend. 1,000 buyers hit 100 units at once, exactly 100 get
+sold, and every order is charged once, even when payments fail or the server
+is killed mid-checkout.
 
 Live demo: https://52-14-9-145.sslip.io
 
-On the demo you pick a strategy and run a whole sale on the server: 1,000
-buyers, checkout, payment (with failures, or a worker stopping, if you want),
-then the same six checks the tests use. Hover any unit to see what happened
-to it.
+Pick a concurrency strategy, run a whole sale on the server, turn on payment
+failures if you want, and check every unit afterwards.
 
-## Results
+## Concurrency control
 
-I built the reserve step five ways and timed each on my laptop.
+I built the reserve step five ways and load-tested each with k6. After every
+run an invariant checker looks for oversells, lost units and double charges.
 
 <!-- summary:start -->
-| Strategy | How | Sold (of 100) | Requests/s | p99 ms |
+| Strategy | Method | Sold (of 100) | Requests/s | p99 ms |
 |---|---|---|---|---|
-| `naive` | read the stock, then write it back | 986–996 | 1607 | 88.9 |
-| `row_lock` | lock the stock row | 100 | 1529 | 117.1 |
-| `atomic_update` | one `UPDATE` | 100 | 1978 | 40.6 |
-| `redis_counter` | count in Redis | 100 | 3538 | 25.2 |
-| `unit_rows` | one row per unit, `SKIP LOCKED` | 100 | 3142 | 29.0 |
+| `naive` | read, then write (baseline, lost-update race) | 986–996 | 1607 | 88.9 |
+| `row_lock` | pessimistic lock, `SELECT ... FOR UPDATE` | 100 | 1529 | 117.1 |
+| `atomic_update` | conditional `UPDATE ... WHERE available > 0` | 100 | 1978 | 40.6 |
+| `redis_counter` | atomic Lua script in Redis | 100 | 3538 | 25.2 |
+| `unit_rows` | one row per unit, `FOR UPDATE SKIP LOCKED` | 100 | 3142 | 29.0 |
 <!-- summary:end -->
 
-- 4,500 orders with up to 30% of payments failing: 0 double charges.
-- 60 crashes in the middle of checkout: 0 orders lost.
-- Live server, 1,000 buyers: exactly 100 sold, 5 runs out of 5.
+The naive version oversold every run. Row locking is correct but every buyer
+queues on one row. One row per unit with `SKIP LOCKED` doubled the throughput
+of row locking at a quarter of the p99, and reached 89% of the Redis version
+without a second datastore.
 
 ![p99 latency against concurrency for each strategy](figures/p99_vs_concurrency.png)
 
-More in [EXPERIMENTS.md](EXPERIMENTS.md) and [DESIGN.md](DESIGN.md).
+## Failure handling
 
-## How it works
+- **Idempotency keys** on checkout and on the payment call, so a retry never
+  charges twice.
+- **Outbox pattern.** The order and its payment job commit in one
+  transaction, so a crash can't leave an order with no job.
+- **Postgres job queue** using `SKIP LOCKED`, with retries, backoff and
+  dead-lettering. Delivery is at least once and the work is idempotent.
+- **Expiring holds.** A reserved unit is held for two minutes, then swept
+  back on sale.
+- **Rules enforced by the database** with unique indexes, not only in Python.
+- **Redis waiting room** that admits 100 buyers a second, first come first
+  served or by lottery.
 
-1. **Reserve.** Hold one unit for two minutes.
-2. **Check out.** The hold becomes an order.
-3. **Pay.** A worker charges the card and retries if it fails.
+Tested with fault injection and real crashes:
 
-No checkout, or a declined card, and the unit goes back on sale.
+- 4,500 orders with up to 30% of payment calls failing. 0 double charges.
+- 60 `SIGKILL`s at three points in checkout. 0 orders lost.
+- The waiting room cut requests in flight from 1,000 to at most 21.
+- Live AWS server, 1,000 buyers over the internet. Exactly 100 sold, 5 runs
+  out of 5.
+
+Full tables in [EXPERIMENTS.md](EXPERIMENTS.md). Architecture and trade-offs
+in [DESIGN.md](DESIGN.md).
 
 ## Run it
 
@@ -69,6 +83,7 @@ run inside the server, so its times leave out the network.
 
 ## Stack
 
-Python, FastAPI, PostgreSQL, Redis, React, TypeScript, Docker, AWS.
+Python, FastAPI, PostgreSQL, Redis, k6, React, TypeScript, Docker, Caddy,
+AWS EC2, GitHub Actions.
 
 MIT licence.
