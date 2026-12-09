@@ -38,18 +38,17 @@ More in [EXPERIMENTS.md](EXPERIMENTS.md) and [DESIGN.md](DESIGN.md).
 
 ## How it works
 
-1. **Reserve.** Hold one unit for two minutes. A sweeper puts expired holds
-   back on sale.
-2. **Check out.** The hold becomes an order. The order and its payment job are
-   written in the same transaction, so a crash can't leave one without the
-   other.
-3. **Pay.** Workers claim jobs from a Postgres queue with `SKIP LOCKED`, charge
-   the card, and retry with backoff. A job that keeps failing is marked dead.
+1. **Reserve.** A buyer holds one unit for two minutes. A background sweeper
+   releases expired holds.
+2. **Check out.** The hold becomes an order, and its payment job is written in
+   the same transaction (transactional outbox).
+3. **Pay.** Workers pull jobs from a Postgres queue with `SKIP LOCKED`, charge
+   the card and retry with exponential backoff. Jobs that run out of retries
+   are dead-lettered.
 
-Checkout and payment both take an idempotency key, so a retried request never
-makes a second order or a second charge. No checkout, or a declined card, and
-the unit goes back on sale. A Redis waiting room can let buyers in at a fixed
-rate to protect the database.
+Checkout and payment are idempotent, keyed per request. A declined card or an
+abandoned hold puts the unit back on sale. An optional Redis waiting room
+admits buyers at a fixed rate.
 
 ## Run it
 
@@ -71,8 +70,9 @@ uv run pytest -q
 
 ## Limits
 
-Laptop benchmarks. Mock payments. One server, no backups. The demo's buyers
-run inside the server, so its times leave out the network.
+These numbers come from my laptop, with mock payments and a single server with
+no backups. On the live demo the buyers run inside the server, so its timings
+don't include network latency.
 
 ## Stack
 
