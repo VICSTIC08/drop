@@ -2,21 +2,15 @@
 
 [![CI](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml/badge.svg)](https://github.com/VICSTIC08/drop/actions/workflows/ci.yml)
 
-A flash-sale backend that handles the concurrency conflict when 1,000 buyers
-try to reserve the same 100 units at once. I built the reserve step five ways
-and load-tested each with k6, then made checkout and payment safe to retry and
-to crash in the middle of.
-
-Live demo: https://52-14-9-145.sslip.io
-
-On the demo you pick a strategy and run a whole sale on the server: 1,000
-buyers, checkout, payment (with failures, or a worker stopping, if you want),
-then the same six checks the tests use. Hover any unit to see what happened
-to it.
+This project is a backend that handles concurrency conflicts, with 1,000 buyers
+trying to reserve the same 100 units at once. I built the reserve step 5 ways
+(naive, row lock, atomic update, Redis counter, unit rows) and load-tested each
+with k6, then made checkout crash-safe with idempotency keys and a Postgres job
+queue, and deployed it on AWS.
 
 ## Results
 
-Timed on my laptop. Every run ends with a check for oversells, lost units and
+Note: every run ends with a check for oversells, lost units and
 double charges.
 
 <!-- summary:start -->
